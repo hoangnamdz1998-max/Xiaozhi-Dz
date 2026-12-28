@@ -501,7 +501,7 @@ const RADIO_CHANNELS = [
   {
     id: "voh_999",
     ten: "VOH FM 99.9 MHz - Đài Tiếng nói Nhân dân TP.HCM",
-    streamUrl: "https://strm.voh.com.vn/radio/channel2/playlist.m3u8",
+    streamUrl: "", // link cũ đã chết (kiểm tra tại Việt Nam 12/2026)
   },
   {
     id: "voh_956",
@@ -527,6 +527,10 @@ function getRadioStations(channelName = "") {
         (q.includes("95") && c.id === "voh_956") ||
         (q.includes("giao thông") && c.id === "vov_gt")
     ) || RADIO_CHANNELS[0];
+
+  if (!found.streamUrl) {
+    return { kenh: found.ten, error: `Hiện chưa nghe được kênh ${found.ten}. Hãy gợi ý người dùng nghe VOH 95.6, VOV1, VOV3 hoặc VOV Giao thông.` };
+  }
 
   return {
     kenh: found.ten,

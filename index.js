@@ -526,13 +526,13 @@ const MCP_TOOLS = [
   },
   {
     name: "listen_radio",
-    description: "Nghe đài phát thanh Radio FM trực tuyến: VOV1 (Thời sự FM 100MHz), VOV3 (Âm nhạc FM 102.7MHz), VOV Giao thông (FM 91MHz), VOH FM 99.9MHz (Đài tiếng nói Nhân dân TP.HCM), VOH FM 95.6MHz. BẮT BUỘC gọi công cụ này khi người dùng bảo 'mở đài FM', 'nghe radio', 'bật VOV', 'nghe đài VOV Giao thông', 'nghe đài 99.9'.",
+    description: "Nghe đài phát thanh Radio FM trực tuyến: VOV1 (Thời sự FM 100MHz), VOV3 (Âm nhạc FM 102.7MHz), VOV Giao thông (FM 91MHz), VOH FM 95.6MHz (Đài tiếng nói Nhân dân TP.HCM). BẮT BUỘC gọi công cụ này khi người dùng bảo 'mở đài FM', 'nghe radio', 'bật VOV', 'nghe đài VOV Giao thông', 'nghe đài 95.6'.",
     inputSchema: {
       type: "object",
       properties: {
         channel: {
           type: "string",
-          description: "Tên kênh radio hoặc tần số FM: 'vov1', 'vov3', 'vov_gt', 'voh_999' (FM 99.9), 'voh_956' (FM 95.6) hoặc 'fm'",
+          description: "Tên kênh radio hoặc tần số FM: 'vov1', 'vov3', 'vov_gt', 'voh_999' (FM 99.9, đang tạm ngưng), 'voh_956' (FM 95.6) hoặc 'fm'",
           default: "vov1",
         },
       },
