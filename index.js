@@ -56,9 +56,9 @@ async function detectCityFromIp(ip) {
 
 app.use((req, res, next) => {
   const forwarded = req.headers["x-forwarded-for"];
-  const clientIp = forwarded ? forwarded.split(",")[0].trim() : req.socket.remoteAddress;
-  if (clientIp) {
-    detectCityFromIp(clientIp).catch(() => {});
+  const ip = forwarded ? forwarded.split(",")[0].trim() : req.socket.remoteAddress;
+  if (ip && req.path === "/stream_pcm") {
+    detectCityFromIp(ip).catch(() => {});
   }
   next();
 });
@@ -78,11 +78,57 @@ function safeEqual(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
+// Địa chỉ khách: ưu tiên header do Cloudflare (đứng trước Render) gắn, khách không giả được
+function clientIp(req) {
+  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",").pop().trim();
+  return req.headers["cf-connecting-ip"] || req.headers["true-client-ip"] || forwarded || req.socket.remoteAddress;
+}
+
+function createCounter(windowMs) {
+  const hits = new Map();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [k, v] of hits) if (now > v.reset) hits.delete(k);
+  }, windowMs).unref();
+  return {
+    count: (key) => {
+      const v = hits.get(key);
+      return v && Date.now() < v.reset ? v.n : 0;
+    },
+    add: (key) => {
+      const v = hits.get(key);
+      if (v && Date.now() < v.reset) v.n++;
+      else hits.set(key, { n: 1, reset: Date.now() + windowMs });
+    },
+  };
+}
+
+// Sai mật khẩu Admin quá 10 lần thì khóa IP đó 15 phút
+const adminFailures = createCounter(15 * 60 * 1000);
+const MAX_ADMIN_FAILURES = 10;
+
+function checkAdminPassword(req, password) {
+  const ip = clientIp(req);
+  if (!ADMIN_PASSWORD || !password || adminFailures.count(ip) >= MAX_ADMIN_FAILURES) return false;
+  if (safeEqual(password, ADMIN_PASSWORD)) return true;
+  adminFailures.add(ip);
+  return false;
+}
+
+// Link nhạc công khai cho loa: giới hạn số lần gọi mỗi IP để tránh bị dùng ké hàng loạt
+const musicHits = createCounter(60 * 1000);
+function limitMusic(req, res, next) {
+  const ip = clientIp(req);
+  if (musicHits.count(ip) >= 30) return res.status(429).json({ error: "Gọi quá nhiều, hãy thử lại sau 1 phút" });
+  musicHits.add(ip);
+  next();
+}
+
 function isAdminRequest(req) {
   // Client mã hóa URI để gửi được mật khẩu có dấu qua header
   let p = req.headers["x-admin-password"] || "";
   try { p = decodeURIComponent(p); } catch {}
-  return !!ADMIN_PASSWORD && !!p && safeEqual(p, ADMIN_PASSWORD);
+  return checkAdminPassword(req, p);
 }
 
 // Admin, hoặc đúng chủ thiết bị (có mã bí mật được cấp lúc đăng ký)
@@ -1325,22 +1371,10 @@ function connectToXiaozhi(deviceName, wssUrl) {
   });
 }
 
-// ─── Debug API ───────────────────────────────────────────────────────────
-app.get("/debug_stream", async (req, res) => {
-  const id = req.query.id || "qYD31k5TVTCQ";
-  try {
-    const info = await zing.getSongInfo(id);
-    const stream = await zing.getStreamUrl(id);
-    res.json({ id, info, stream });
-  } catch (err) {
-    res.json({ error: err.message });
-  }
-});
-
 // ─── API cho Firmware ESP32 (Esp32Music) ───────────────────────────────────
 const streamUrlCache = new Map();
 
-app.get("/stream_pcm", async (req, res) => {
+app.get("/stream_pcm", limitMusic, async (req, res) => {
   const song = req.query.song || "";
   const artist = req.query.artist || "";
   let searchQuery = `${song} ${artist}`.trim();
@@ -1417,7 +1451,7 @@ app.get("/api/chart", async (req, res) => {
   }
 });
 
-app.get("/proxy_audio", async (req, res) => {
+app.get("/proxy_audio", limitMusic, async (req, res) => {
   const id = req.query.id;
   if (!id) return res.status(400).send("Missing id");
 
@@ -1445,7 +1479,7 @@ app.get("/proxy_audio", async (req, res) => {
   }
 });
 
-app.get("/proxy_lyric", async (req, res) => {
+app.get("/proxy_lyric", limitMusic, async (req, res) => {
   const id = req.query.id;
   if (!id) return res.status(400).send("Missing id");
 
@@ -1464,7 +1498,10 @@ app.post("/api/admin/login", (req, res) => {
   if (!ADMIN_PASSWORD) {
     return res.status(503).json({ success: false, error: "Server chưa đặt biến ADMIN_PASSWORD!" });
   }
-  if (password && safeEqual(password, ADMIN_PASSWORD)) {
+  if (adminFailures.count(clientIp(req)) >= MAX_ADMIN_FAILURES) {
+    return res.status(429).json({ success: false, error: "Sai quá nhiều lần. Hãy thử lại sau 15 phút." });
+  }
+  if (checkAdminPassword(req, password)) {
     return res.json({ success: true, message: "Đăng nhập Admin thành công!" });
   }
   res.status(401).json({ success: false, error: "Sai mật khẩu Admin!" });
@@ -1533,7 +1570,7 @@ app.get("/api/location", (req, res) => {
   res.json({ location: extraTools.getAutoDetectedLocation() });
 });
 
-app.post("/api/location", (req, res) => {
+app.post("/api/location", requireAdmin, (req, res) => {
   const { city } = req.body;
   if (city) {
     extraTools.setAutoDetectedLocation(city);

@@ -188,7 +188,7 @@ footer{border-top:1px solid var(--line);padding-top:28px;display:flex;flex-wrap:
       </div>
       <div class="main-card" id="card-pro">
         <div class="card-label">PRO<span>Cần duyệt</span></div>
-        <div class="card-note">Toàn bộ 50 tính năng. Gửi đăng ký rồi <a href="https://zalo.me/0398561687" target="_blank" rel="noopener">nhắn Zalo 0398561687</a> để được kích hoạt miễn phí.</div>
+        <div class="card-note">Gồm gói tiêu chuẩn và 40 tính năng nâng cao. Gửi đăng ký rồi <a href="https://zalo.me/0398561687" target="_blank" rel="noopener">nhắn Zalo 0398561687</a> để được kích hoạt miễn phí.</div>
         <div class="form-row"><label for="inp-name-pro">Tên thiết bị</label><input id="inp-name-pro" type="text" placeholder="Ví dụ: PhongNgu" autocomplete="off" /></div>
         <div class="form-row"><label for="inp-wss-pro">WebSocket URL (MCP link)</label><input id="inp-wss-pro" type="text" placeholder="wss://api.xiaozhi.me/mcp/?token=..." autocomplete="off" /></div>
         <button class="btn btn-primary" onclick="doConnect('pro')">Gửi đăng ký PRO</button>
@@ -235,7 +235,6 @@ footer{border-top:1px solid var(--line);padding-top:28px;display:flex;flex-wrap:
 <div style="--c:var(--violet)"><div class="group-title">Âm nhạc & đài FM · PRO</div>
     <div class="tools-grid-3">
       <div class="tool-chip"><span class="chip-icon">▶️</span><span class="chip-text">Phát nhạc Zing MP3 chất lượng</span></div>
-      <div class="tool-chip"><span class="chip-icon">📺</span><span class="chip-text">Phát nhạc YouTube trực tiếp ra loa</span></div>
       <div class="tool-chip"><span class="chip-icon">📻</span><span class="chip-text">Đài FM: VOV1, VOV3, VOH 95.6</span></div>
       <div class="tool-chip"><span class="chip-icon">🔍</span><span class="chip-text">Tìm kiếm kho nhạc thông minh</span></div>
       <div class="tool-chip"><span class="chip-icon">🔥</span><span class="chip-text">Bảng xếp hạng nhạc thịnh hành</span></div>
@@ -259,22 +258,14 @@ footer{border-top:1px solid var(--line);padding-top:28px;display:flex;flex-wrap:
     </div>
 <div style="--c:#ffc857"><div class="group-title">Phong thủy & tâm linh · PRO</div>
     <div class="tools-grid-3">
-      <div class="tool-chip"><span class="chip-icon">🔢</span><span class="chip-text">Thần số học Pitago</span></div>
-      <div class="tool-chip"><span class="chip-icon">🔮</span><span class="chip-text">Bói bài Tarot thông điệp</span></div>
-      <div class="tool-chip"><span class="chip-icon">♈</span><span class="chip-text">Tử vi 12 Cung Hoàng Đạo</span></div>
-      <div class="tool-chip"><span class="chip-icon">☯️</span><span class="chip-text">Gieo quẻ Kinh Dịch</span></div>
       <div class="tool-chip"><span class="chip-icon">📱</span><span class="chip-text">Bói Sim số phong thủy 4 đuôi</span></div>
       <div class="tool-chip"><span class="chip-icon">🌙</span><span class="chip-text">Giải mã điềm báo giấc mơ</span></div>
     </div>
     </div>
 <div style="--c:#4fd1c5"><div class="group-title">Gia đình & đời sống · PRO</div>
     <div class="tools-grid-3">
-      <div class="tool-chip"><span class="chip-icon">📖</span><span class="chip-text">Kể chuyện đêm muộn & ru ngủ</span></div>
-      <div class="tool-chip"><span class="chip-icon">😂</span><span class="chip-text">Kể chuyện cười tiếu lâm</span></div>
-      <div class="tool-chip"><span class="chip-icon">🧩</span><span class="chip-text">Đố vui trí tuệ dân gian</span></div>
       <div class="tool-chip"><span class="chip-icon">🍳</span><span class="chip-text">Vua đầu bếp MasterChef</span></div>
       <div class="tool-chip"><span class="chip-icon">🩺</span><span class="chip-text">HLV Sức khỏe & Dinh dưỡng</span></div>
-      <div class="tool-chip"><span class="chip-icon">☀️</span><span class="chip-text">Tiếp lửa động lực mỗi ngày</span></div>
       <div class="tool-chip"><span class="chip-icon">⚔️</span><span class="chip-text">Đối thủ tranh biện AI sắc sảo</span></div>
       <div class="tool-chip"><span class="chip-icon">💰</span><span class="chip-text">Tính lãi suất & Lãi kép ngân hàng</span></div>
       <div class="tool-chip"><span class="chip-icon">🌿</span><span class="chip-text">Tâm sự & Chữa lành cảm xúc</span></div>
@@ -1055,16 +1046,6 @@ footer{border-top:1px solid var(--line);padding-top:28px;display:flex;flex-wrap:
         "Phát một bài hát acoustic nhẹ nhàng thư giãn"
       ]
     },
-    "Phát nhạc YouTube trực tiếp ra loa": {
-      toolId: "play_youtube_music",
-      tier: "pro",
-      desc: "Trích xuất và phát luồng âm thanh audio chất lượng cao từ mọi video trên YouTube: Nhạc remix sôi động, nhạc Lofi học bài, nhạc bolero, nhạc chế, podcast talkshow phát trực tiếp ra loa.",
-      samples: [
-        "Bật nhạc remix hay nhất trên YouTube",
-        "Phát nhạc Lofi chill không lời trên YouTube",
-        "Mở nhạc bolero YouTube ra loa"
-      ]
-    },
     "Đài FM: VOV1, VOV3, VOH 95.6": {
       toolId: "listen_radio",
       tier: "pro",
@@ -1559,18 +1540,6 @@ footer{border-top:1px solid var(--line);padding-top:28px;display:flex;flex-wrap:
       }
     } catch (e) {}
 
-    try {
-      const geo = await fetch('https://ipapi.co/json/').then(res => res.json());
-      if (geo && geo.city) {
-        const badge = document.getElementById('auto-location-badge');
-        if (badge) badge.textContent = geo.city + (geo.region ? ', ' + geo.region : '');
-        await fetch(`${API}/api/location`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ city: geo.city })
-        });
-      }
-    } catch (e) {}
   }
 
   // Khởi tạo sự kiện click xem chi tiết tính năng
