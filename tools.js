@@ -410,18 +410,21 @@ async function getGasolinePrice() {
 async function getExchangeRate(currency = "USD") {
   const code = (currency || "USD").toUpperCase();
   try {
-    const res = await fetch("https://www.vietcombank.com.vn/api/exchangerates", {
+    // Vietcombank bắt buộc có tham số ngày (tính theo giờ Việt Nam)
+    const today = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+    const res = await fetch(`https://www.vietcombank.com.vn/api/exchangerates?date=${today}`, {
       headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0" },
       timeout: 6000,
     });
     const json = await res.json();
     if (json && Array.isArray(json.Data)) {
-      const match = json.Data.find((r) => r.currencyCode === code) || json.Data.find((r) => r.currencyCode === "USD");
+      const match = json.Data.find((r) => r.currencyCode === code);
       if (match) {
         return {
           ngoaiTe: match.currencyCode,
           ten: match.currencyName,
           muaTienMat: `${Number(match.cash).toLocaleString("vi-VN")} đ`,
+          muaChuyenKhoan: `${Number(match.transfer).toLocaleString("vi-VN")} đ`,
           banRa: `${Number(match.sell).toLocaleString("vi-VN")} đ`,
           ngayCapNhat: json.UpdatedDate || "Hôm nay",
           nguon: "Ngân hàng Vietcombank",
@@ -433,8 +436,7 @@ async function getExchangeRate(currency = "USD") {
   }
   return {
     ngoaiTe: code,
-    tyGiaThamKhao: `1 ${code} xấp xỉ 25.400 VND`,
-    nguon: "Vietcombank",
+    error: `Hiện chưa lấy được tỷ giá ${code} từ Vietcombank. Hãy báo người dùng thử lại sau, KHÔNG tự đoán con số.`,
   };
 }
 
