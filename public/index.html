@@ -284,7 +284,6 @@
     <div class="devices-header">
       <div class="device-count">📡 DANH SÁCH THIẾT BỊ ĐÃ KẾT NỐI <span id="saved-count">0</span></div>
       <div style="display:flex;gap:.4rem">
-        <button class="refresh-btn" style="background:#0284c7;color:#fff;border-color:#0284c7" onclick="reconnectAll()" title="Thử kết nối lại toàn bộ thiết bị">⚡ Kết nối lại tất cả</button>
         <button class="refresh-btn" onclick="loadSavedDevices()">↻ Làm mới</button>
       </div>
     </div>
@@ -483,6 +482,24 @@
     localStorage.setItem('my_device_secrets', JSON.stringify(secrets));
   }
 
+  // Mật khẩu chỉ giữ trong phiên; mất phiên thì phải đăng nhập lại
+  if (!sessionStorage.getItem('admin_pass')) isAdminAuthenticated = false;
+
+  // Header xác thực gửi kèm các API cần quyền
+  function authHeaders(deviceName) {
+    const headers = { 'Content-Type': 'application/json' };
+    const pass = sessionStorage.getItem('admin_pass');
+    if (isAdminAuthenticated && pass) headers['x-admin-password'] = encodeURIComponent(pass);
+    const secret = deviceName ? getMySecrets()[deviceName] : '';
+    if (secret) headers['x-device-secret'] = secret;
+    return headers;
+  }
+
+  // Chèn chuỗi an toàn vào tham số JavaScript trong thuộc tính onclick
+  function jsArg(s) {
+    return esc(JSON.stringify(String(s)));
+  }
+
   // Quản lý hiển thị Admin
   function checkAdminState() {
     const toggleBtn = document.getElementById('btn-admin-toggle');
@@ -616,7 +633,7 @@
     try {
       const r = await fetch(`${API}/api/connect`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(name),
         body: JSON.stringify({ deviceName: name, wssUrl: wss, requestedPro: isPro })
       });
       const d = await r.json();
@@ -643,7 +660,7 @@
     try {
       await fetch(`${API}/api/disconnect`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(name),
         body: JSON.stringify({ deviceName: name })
       });
       toast(`🔌 Đã ngắt kết nối "${name}"`, 'ok');
@@ -656,7 +673,7 @@
 
   async function loadDevices() {
     try {
-      const r = await fetch(`${API}/api/devices`);
+      const r = await fetch(`${API}/api/devices`, { headers: authHeaders() });
       const d = await r.json();
       renderDevices(d.devices || []);
     } catch {}
@@ -676,20 +693,19 @@
     list.innerHTML = devices.map(d => {
       const sc = `s-${d.status}`;
       const stxt = { connected:'Đang kết nối', connecting:'Đang kết nối...', disconnected:'Mất kết nối', error:'Lỗi' }[d.status] || d.status;
-      const shortUrl = d.url.replace('wss://api.xiaozhi.me/mcp/', 'wss://...xiaozhi...').substring(0, 55) + '...';
       const since = d.connectedAt ? new Date(d.connectedAt).toLocaleTimeString('vi-VN') : '';
       return `
         <div class="device-item">
           <div class="device-icon">🤖</div>
           <div class="device-info">
             <div class="device-name">${esc(d.name)}</div>
-            <div class="device-url">${esc(shortUrl)}${since ? ' · ' + since : ''}</div>
+            <div class="device-url">${esc(since)}</div>
           </div>
           <div class="device-status ${sc}">
             <div class="status-dot"></div>
             <span class="status-txt">${stxt}</span>
           </div>
-          <button class="btn-delete" onclick="disconnectDevice('${esc(d.name)}')">✕ Ngắt</button>
+          <button class="btn-delete" onclick="disconnectDevice(${jsArg(d.name)})">✕ Ngắt</button>
         </div>`;
     }).join('');
   }
@@ -732,18 +748,18 @@
       let adminApproveBtn = '';
       if (isAdminAuthenticated) {
         adminApproveBtn = !d.isPro
-          ? `<button class="btn-sm" style="background:#7c3aed;color:#fff;font-weight:700" onclick="approveDevicePro('${esc(d.deviceName)}', true)" title="Duyệt cấp quyền PRO">👑 Duyệt PRO</button>`
-          : `<button class="btn-sm" style="background:rgba(255,255,255,0.08);color:var(--muted)" onclick="approveDevicePro('${esc(d.deviceName)}', false)" title="Hạ xuống gói Free">Hạ Free</button>`;
+          ? `<button class="btn-sm" style="background:#7c3aed;color:#fff;font-weight:700" onclick="approveDevicePro(${jsArg(d.deviceName)}, true)" title="Duyệt cấp quyền PRO">👑 Duyệt PRO</button>`
+          : `<button class="btn-sm" style="background:rgba(255,255,255,0.08);color:var(--muted)" onclick="approveDevicePro(${jsArg(d.deviceName)}, false)" title="Hạ xuống gói Free">Hạ Free</button>`;
       }
 
       // Nút kết nối lại nếu thiết bị chưa Online
       const reconnectBtn = !d.isConnected
-        ? `<button class="btn-sm" style="background:rgba(2,132,199,0.25);color:#38bdf8;border:1px solid rgba(2,132,199,0.5)" onclick="reconnectSaved('${esc(d.deviceName)}')" title="Kết nối lại thiết bị này">⚡ Kết nối</button>`
+        ? `<button class="btn-sm" style="background:rgba(2,132,199,0.25);color:#38bdf8;border:1px solid rgba(2,132,199,0.5)" onclick="reconnectSaved(${jsArg(d.deviceName)})" title="Kết nối lại thiết bị này">⚡ Kết nối</button>`
         : '';
 
       // Nút xóa chỉ hiện nếu thiết bị này là của người đó (lưu trong mySecrets) hoặc người đó là Admin
       const deleteBtn = isMyDevice
-        ? `<button class="btn-sm btn-remove" onclick="removeSavedDevice('${esc(d.deviceName)}')" title="Xóa thiết bị của bạn">🗑️ Xóa</button>`
+        ? `<button class="btn-sm btn-remove" onclick="removeSavedDevice(${jsArg(d.deviceName)})" title="Xóa thiết bị của bạn">🗑️ Xóa</button>`
         : '';
 
       return `
@@ -758,7 +774,7 @@
               ${planBadge}
               <span class="saved-badge ${autoClass}">${autoText}</span>
               ${onlineBadge}
-              <span class="saved-badge" style="background:rgba(56,189,248,0.12);color:#38bdf8;border:1px solid rgba(56,189,248,0.3);cursor:pointer" onclick="editDeviceLocation('${esc(d.deviceName)}', '${esc(d.location || '')}')" title="Bấm để xem/đổi vị trí cho loa này">📍 ${esc(d.location || 'Tự động nhận diện')} ✏️</span>
+              <span class="saved-badge" style="background:rgba(56,189,248,0.12);color:#38bdf8;border:1px solid rgba(56,189,248,0.3);cursor:pointer" onclick="editDeviceLocation(${jsArg(d.deviceName)}, ${jsArg(d.location || '')})" title="Bấm để xem/đổi vị trí cho loa này">📍 ${esc(d.location || 'Tự động nhận diện')} ✏️</span>
             </div>
             <div class="saved-time">Đăng ký: ${savedTime}</div>
           </div>
@@ -777,7 +793,7 @@
       // Lấy wssUrl gốc (không masked) thông qua server
       const r = await fetch(`${API}/api/connect`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(name),
         body: JSON.stringify({ deviceName: name, wssUrl: 'reconnect', reconnect: true })
       });
       const d = await r.json();
@@ -796,9 +812,9 @@
   async function reconnectAll() {
     toast('🔄 Đang kết nối lại tất cả thiết bị...', 'ok');
     try {
-      const r = await fetch(`${API}/api/reconnect-all`, { method: 'POST' });
+      const r = await fetch(`${API}/api/reconnect-all`, { method: 'POST', headers: authHeaders() });
       const d = await r.json();
-      toast(d.message || 'Hoàn tất', d.success ? 'ok' : 'err');
+      toast(d.message || d.error || 'Hoàn tất', d.success ? 'ok' : 'err');
       setTimeout(() => { loadSavedDevices(); }, 1500);
     } catch(e) {
       toast('Lỗi: ' + e.message, 'err');
@@ -806,15 +822,9 @@
   }
 
   async function exportBackup() {
-    let pass = sessionStorage.getItem('admin_pass') || '123456';
     toast('⏳ Đang chuẩn bị bản sao lưu...', 'ok');
     try {
-      let r = await fetch(`${API}/api/admin/export-devices?password=${encodeURIComponent(pass)}`);
-      if (r.status === 403) {
-        pass = prompt('Nhập mật khẩu Admin để tải sao lưu:', pass);
-        if (!pass) return;
-        r = await fetch(`${API}/api/admin/export-devices?password=${encodeURIComponent(pass)}`);
-      }
+      const r = await fetch(`${API}/api/admin/export-devices`, { headers: authHeaders() });
       if (!r.ok) {
         const err = await r.json();
         toast('❌ ' + (err.error || 'Lỗi tải sao lưu'), 'err');
@@ -838,18 +848,17 @@
   async function importBackup(input) {
     const file = input.files && input.files[0];
     if (!file) return;
-    let pass = sessionStorage.getItem('admin_pass') || '123456';
     const reader = new FileReader();
     reader.onload = async (e) => {
       try {
         const devices = JSON.parse(e.target.result);
         const r = await fetch(`${API}/api/admin/import-devices`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password: pass, devices })
+          headers: authHeaders(),
+          body: JSON.stringify({ devices })
         });
         const d = await r.json();
-        toast(d.message || 'Khôi phục hoàn tất', d.success ? 'ok' : 'err');
+        toast(d.message || d.error || 'Khôi phục hoàn tất', d.success ? 'ok' : 'err');
         loadSavedDevices();
       } catch (err) {
         toast('❌ File không hợp lệ: ' + err.message, 'err');
@@ -867,7 +876,7 @@
     try {
       const res = await fetch(`${API}/api/devices/set-location`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(deviceName),
         body: JSON.stringify({ deviceName, location: clean })
       });
       const data = await res.json();
@@ -903,11 +912,11 @@
     try {
       const r = await fetch(`${API}/api/devices/approve-pro`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({ deviceName: name, approve })
       });
       const d = await r.json();
-      toast(d.message || 'Thành công', d.success ? 'ok' : 'err');
+      toast(d.message || d.error || 'Thành công', d.success ? 'ok' : 'err');
       loadSavedDevices();
     } catch(e) {
       toast('Lỗi: ' + e.message, 'err');
@@ -917,15 +926,9 @@
   async function removeSavedDevice(name) {
     if (!confirm(`Bạn có chắc muốn xóa thiết bị "${name}"?`)) return;
     try {
-      const mySecrets = getMySecrets();
-      const secret = mySecrets[name] || '';
-      const headers = { 'Content-Type': 'application/json' };
-      if (secret) headers['x-device-secret'] = secret;
-      if (isAdminAuthenticated) headers['x-admin-password'] = '123456'; // fallback nếu có
-
       const r = await fetch(`${API}/api/devices/${encodeURIComponent(name)}`, {
         method: 'DELETE',
-        headers
+        headers: authHeaders(name)
       });
       const d = await r.json();
       if (d.success) {

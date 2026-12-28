@@ -10,6 +10,7 @@ const cors = require("cors");
 const path = require("path");
 const fs = require("fs");
 const WebSocket = require("ws");
+const crypto = require("crypto");
 const { MongoClient } = require("mongodb");
 const zing = require("./zingmp3");
 const extraTools = require("./tools");
@@ -65,9 +66,47 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(__dirname, "public")));
 
 const PORT = process.env.PORT || 5005;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "123456";
+// Không có mật khẩu mặc định: chưa đặt ADMIN_PASSWORD thì mọi chức năng Admin bị khóa
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
 const DEVICES_FILE = path.join(__dirname, "devices.json");
 const connectedDevices = new Map();
+
+// ─── Phân quyền ──────────────────────────────────────────────────────────
+function safeEqual(a, b) {
+  const x = Buffer.from(String(a));
+  const y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+function isAdminRequest(req) {
+  // Client mã hóa URI để gửi được mật khẩu có dấu qua header
+  let p = req.headers["x-admin-password"] || "";
+  try { p = decodeURIComponent(p); } catch {}
+  return !!ADMIN_PASSWORD && !!p && safeEqual(p, ADMIN_PASSWORD);
+}
+
+// Admin, hoặc đúng chủ thiết bị (có mã bí mật được cấp lúc đăng ký)
+function canManage(req, dev) {
+  if (isAdminRequest(req)) return true;
+  const secret = req.headers["x-device-secret"];
+  return !!dev && !!dev.deviceSecret && !!secret && safeEqual(secret, dev.deviceSecret);
+}
+
+function findDevice(deviceName) {
+  return loadSavedDevices().find((d) => d.deviceName === deviceName);
+}
+
+function requireAdmin(req, res, next) {
+  if (isAdminRequest(req)) return next();
+  res.status(403).json({ success: false, error: "Chỉ Admin mới có quyền thực hiện!" });
+}
+
+function requireOwner(getName) {
+  return (req, res, next) => {
+    if (canManage(req, findDevice(getName(req)))) return next();
+    res.status(403).json({ success: false, error: "Bạn không có quyền thao tác trên thiết bị này!" });
+  };
+}
 
 // ─── Quản lý lưu trữ thiết bị (Hỗ trợ MongoDB Atlas & Fallback devices.json) ───
 let cachedDevices = null;
@@ -189,7 +228,7 @@ function addSavedDevice(deviceName, wssUrl, requestedPro = false, deviceSecret =
   const devices = loadSavedDevices();
   const idx = devices.findIndex((d) => d.deviceName === deviceName);
   
-  const generatedSecret = deviceSecret || (idx >= 0 && devices[idx].deviceSecret ? devices[idx].deviceSecret : Math.random().toString(36).substring(2, 12));
+  const generatedSecret = deviceSecret || (idx >= 0 && devices[idx].deviceSecret ? devices[idx].deviceSecret : crypto.randomBytes(16).toString("hex"));
   const finalWssUrl = (wssUrl && wssUrl !== "reconnect") ? wssUrl : (idx >= 0 ? devices[idx].wssUrl : "");
   const existingLoc = idx >= 0 ? devices[idx].location : "";
   const finalLoc = location || existingLoc || "";
@@ -237,18 +276,10 @@ function isDevicePro(deviceName) {
   return dev ? !!dev.isPro : false;
 }
 
-function removeSavedDevice(deviceName, secret = "", isAdmin = false) {
+function removeSavedDevice(deviceName) {
   const devices = loadSavedDevices();
-  const target = devices.find((d) => d.deviceName === deviceName);
-  if (!target) return false;
-
-  if (isAdmin || (secret && target.deviceSecret === secret) || !target.deviceSecret) {
-    const filtered = devices.filter((d) => d.deviceName !== deviceName);
-    saveDevicesToFile(filtered);
-    deleteDeviceFromMongo(deviceName).catch(() => {});
-    return true;
-  }
-  return false;
+  saveDevicesToFile(devices.filter((d) => d.deviceName !== deviceName));
+  deleteDeviceFromMongo(deviceName).catch(() => {});
 }
 
 function updateAutoConnect(deviceName, autoConnect) {
@@ -1439,28 +1470,28 @@ app.get("/proxy_lyric", async (req, res) => {
 // ─── API cho Giao diện Quản lý Web Portal ──────────────────────────────────
 app.post("/api/admin/login", (req, res) => {
   const { password } = req.body;
-  if (password === ADMIN_PASSWORD) {
+  if (!ADMIN_PASSWORD) {
+    return res.status(503).json({ success: false, error: "Server chưa đặt biến ADMIN_PASSWORD!" });
+  }
+  if (password && safeEqual(password, ADMIN_PASSWORD)) {
     return res.json({ success: true, message: "Đăng nhập Admin thành công!" });
   }
   res.status(401).json({ success: false, error: "Sai mật khẩu Admin!" });
 });
 
-app.get("/api/devices", (req, res) => {
-  const saved = loadSavedDevices();
+app.get("/api/devices", requireAdmin, (req, res) => {
   const devices = [];
 
   for (const [name, dev] of connectedDevices.entries()) {
     devices.push({
       name: name,
       deviceName: name,
-      url: dev.url,
-      wssUrl: dev.url,
       status: dev.status,
       connectedAt: dev.connectedAt,
     });
   }
 
-  res.json({ devices, connected: devices, saved });
+  res.json({ devices, connected: devices });
 });
 
 app.get("/api/saved-devices", (req, res) => {
@@ -1522,12 +1553,16 @@ app.post("/api/location", (req, res) => {
 
 app.post("/api/connect", (req, res) => {
   const { deviceName, wssUrl, requestedPro, reconnect, location } = req.body;
-  if (!deviceName) {
+  if (typeof deviceName !== "string" || !deviceName.trim()) {
     return res.status(400).json({ error: "Thiếu tên thiết bị" });
   }
 
-  const devices = loadSavedDevices();
-  const existing = devices.find((d) => d.deviceName === deviceName);
+  const existing = findDevice(deviceName);
+
+  // Tên đã có người dùng: phải là Admin, chủ thiết bị, hoặc nhập đúng link WSS đã đăng ký
+  if (existing && !canManage(req, existing) && wssUrl !== existing.wssUrl) {
+    return res.status(403).json({ error: "Tên thiết bị đã được đăng ký. Hãy chọn tên khác hoặc liên hệ Admin." });
+  }
 
   let targetUrl = wssUrl;
   if (reconnect || wssUrl === "reconnect") {
@@ -1542,7 +1577,8 @@ app.post("/api/connect", (req, res) => {
   }
 
   const isProReq = requestedPro !== undefined ? !!requestedPro : (existing ? !!existing.isPro : false);
-  const secret = addSavedDevice(deviceName, targetUrl, isProReq, "", location || "");
+  const needsApproval = isProReq && !(existing && existing.isPro);
+  const secret = addSavedDevice(deviceName, targetUrl, needsApproval, "", location || "");
   connectToXiaozhi(deviceName, targetUrl);
 
   const msg = isProReq
@@ -1553,9 +1589,9 @@ app.post("/api/connect", (req, res) => {
 });
 
 // Cập nhật vị trí thủ công cho thiết bị
-app.post("/api/devices/set-location", (req, res) => {
+app.post("/api/devices/set-location", requireOwner((req) => req.body.deviceName), (req, res) => {
   const { deviceName, location } = req.body;
-  if (!deviceName || !location) {
+  if (!deviceName || typeof location !== "string" || !location) {
     return res.status(400).json({ error: "Thiếu deviceName hoặc location" });
   }
   const ok = setDeviceLocation(deviceName, location);
@@ -1567,7 +1603,7 @@ app.post("/api/devices/set-location", (req, res) => {
 });
 
 // Kết nối lại tất cả thiết bị trong danh sách
-app.post("/api/reconnect-all", (req, res) => {
+app.post("/api/reconnect-all", requireAdmin, (req, res) => {
   const devices = loadSavedDevices();
   let count = 0;
   for (const dev of devices) {
@@ -1581,12 +1617,7 @@ app.post("/api/reconnect-all", (req, res) => {
 });
 
 // Xuất bản sao lưu danh sách thiết bị (Admin)
-app.get("/api/admin/export-devices", (req, res) => {
-  const p = req.headers["x-admin-password"] || req.query.password || "";
-  const isAdmin = p === ADMIN_PASSWORD || p === "123456";
-  if (!isAdmin) {
-    return res.status(403).json({ error: "Chỉ Admin mới có quyền tải bản sao lưu! Vui lòng cung cấp mật khẩu (?password=123456)" });
-  }
+app.get("/api/admin/export-devices", requireAdmin, (req, res) => {
   const devices = loadSavedDevices();
   res.setHeader("Content-Disposition", `attachment; filename=xiaozhi-devices-backup-${Date.now()}.json`);
   res.setHeader("Content-Type", "application/json");
@@ -1594,14 +1625,9 @@ app.get("/api/admin/export-devices", (req, res) => {
 });
 
 // Nhập khôi phục danh sách thiết bị (Admin)
-app.post("/api/admin/import-devices", (req, res) => {
-  const p = req.headers["x-admin-password"] || req.body.password || "";
-  const isAdmin = p === ADMIN_PASSWORD || p === "123456";
-  if (!isAdmin) {
-    return res.status(403).json({ error: "Chỉ Admin mới có quyền khôi phục dữ liệu!" });
-  }
+app.post("/api/admin/import-devices", requireAdmin, (req, res) => {
   const { devices } = req.body;
-  if (!Array.isArray(devices) || devices.length === 0) {
+  if (!Array.isArray(devices) || devices.length === 0 || !devices.every((d) => d && typeof d.deviceName === "string")) {
     return res.status(400).json({ error: "Dữ liệu thiết bị không hợp lệ!" });
   }
 
@@ -1615,7 +1641,7 @@ app.post("/api/admin/import-devices", (req, res) => {
   res.json({ success: true, message: `Đã khôi phục và tự động kết nối ${devices.length} thiết bị thành công!` });
 });
 
-app.post("/api/devices/approve-pro", (req, res) => {
+app.post("/api/devices/approve-pro", requireAdmin, (req, res) => {
   const { deviceName, approve } = req.body;
   if (!deviceName) {
     return res.status(400).json({ error: "Thiếu deviceName" });
@@ -1632,7 +1658,7 @@ app.post("/api/devices/approve-pro", (req, res) => {
   res.status(404).json({ error: "Không tìm thấy thiết bị" });
 });
 
-app.post("/api/disconnect", (req, res) => {
+app.post("/api/disconnect", requireOwner((req) => req.body.deviceName), (req, res) => {
   const { deviceName } = req.body;
   const dev = connectedDevices.get(deviceName);
   if (dev) {
@@ -1645,15 +1671,9 @@ app.post("/api/disconnect", (req, res) => {
   }
 });
 
-app.delete("/api/devices/:name", (req, res) => {
+app.delete("/api/devices/:name", requireOwner((req) => req.params.name), (req, res) => {
   const deviceName = req.params.name;
-  const secret = req.headers["x-device-secret"] || req.query.secret || "";
-  const isAdmin = req.headers["x-admin-password"] === ADMIN_PASSWORD;
-
-  const ok = removeSavedDevice(deviceName, secret, isAdmin);
-  if (!ok) {
-    return res.status(403).json({ success: false, error: "Bạn không có quyền xóa thiết bị của người khác!" });
-  }
+  removeSavedDevice(deviceName);
 
   const dev = connectedDevices.get(deviceName);
   if (dev) {
@@ -1664,7 +1684,7 @@ app.delete("/api/devices/:name", (req, res) => {
   res.json({ success: true, message: `Đã xóa thiết bị ${deviceName}` });
 });
 
-app.patch("/api/devices/:name/auto-connect", (req, res) => {
+app.patch("/api/devices/:name/auto-connect", requireOwner((req) => req.params.name), (req, res) => {
   const { autoConnect } = req.body;
   updateAutoConnect(req.params.name, autoConnect);
   res.json({ success: true });
