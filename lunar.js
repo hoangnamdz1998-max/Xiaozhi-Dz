@@ -162,10 +162,22 @@ function getCanChi(day, month, year, lunarMonth, lunarYear) {
   };
 }
 
+// Nhận "2026-10-05" hoặc "5/10/2026" (ngày/tháng/năm kiểu Việt Nam)
+function parseDate(text) {
+  const value = String(text).trim();
+  let m, y, mo, d;
+  if ((m = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [y, mo, d] = [+m[1], +m[2], +m[3]];
+  else if ((m = value.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/))) [d, mo, y] = [+m[1], +m[2], +m[3]];
+  else throw new Error(`Không hiểu ngày "${value}", hãy dùng dạng ngày/tháng/năm`);
+  const date = new Date(y, mo - 1, d);
+  if (date.getMonth() !== mo - 1 || date.getDate() !== d) throw new Error(`Ngày không tồn tại: ${value}`);
+  return date;
+}
+
 function getLunarInfo(dateStr) {
   let date;
   if (dateStr) {
-    date = new Date(dateStr);
+    date = parseDate(dateStr);
   } else {
     // Current VN time (UTC+7)
     date = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
