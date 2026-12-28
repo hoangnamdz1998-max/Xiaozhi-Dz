@@ -889,7 +889,12 @@ function getVietnamHistoryFact(period = "Việt Nam") {
 }
 
 function getLegalConsultant(issue = "dân sự") {
+  const isTraffic = /đèn đỏ|tốc độ|làn|đường cấm|ngược chiều|giao thông/i.test(issue);
+  const fines = isTraffic
+    ? { canCu: "Nghị định 168/2024/NĐ-CP", mucPhat: TRAFFIC_FINES[/xe máy|mô tô/i.test(issue) ? "xemay" : "oto"], luuY: TRAFFIC_NOTE }
+    : {};
   return {
+    ...fines,
     linhVuc: issue,
     huongDanAI: `Bạn là chuyên gia tư vấn pháp luật Việt Nam (Luật Dân sự, Lao động, Giao thông, Đất đai). Hãy giải đáp thắc mắc '${issue}' theo các quy định hiện hành mới nhất của pháp luật Việt Nam, nêu rõ căn cứ điều luật tóm tắt và đưa ra lời khuyên xử lý an toàn, đúng luật.`
   };
@@ -965,6 +970,25 @@ const PROVINCE_PLATE_CODES = {
   "98": "Bắc Giang", "99": "Bắc Ninh"
 };
 
+// Mức phạt theo Nghị định 168/2024/NĐ-CP (đã sửa đổi bởi NĐ 238/2026). Đối chiếu lần cuối: 12/2026.
+const TRAFFIC_FINES = {
+  oto: {
+    vuotDenDo: "18 - 20 triệu đồng, trừ 4 điểm GPLX. Nếu gây tai nạn: 20 - 22 triệu đồng, trừ 10 điểm",
+    chayQuaTocDo: "Quá 5 đến dưới 10 km/h: 800.000đ - 1 triệu. Quá 10 - 20 km/h: 4 - 6 triệu, trừ 2 điểm. Quá 20 - 35 km/h: 6 - 8 triệu, trừ 4 điểm. Quá trên 35 km/h: 12 - 14 triệu, trừ 6 điểm",
+    diSaiLanDuong: "4 - 6 triệu đồng, trừ 2 điểm",
+    diVaoDuongCam: "4 - 6 triệu đồng, trừ 2 điểm",
+    diNguocChieu: "18 - 20 triệu đồng, trừ 4 điểm"
+  },
+  xemay: {
+    vuotDenDo: "4 - 6 triệu đồng, trừ 4 điểm GPLX. Nếu gây tai nạn: 10 - 14 triệu đồng, trừ 10 điểm",
+    chayQuaTocDo: "Quá 5 đến dưới 10 km/h: 400.000đ - 600.000đ. Quá 10 - 20 km/h: 800.000đ - 1 triệu. Quá trên 20 km/h: 6 - 8 triệu, trừ 4 điểm",
+    diSaiLanDuong: "600.000đ - 800.000đ",
+    diVaoDuongCam: "2 - 3 triệu đồng, trừ 2 điểm",
+    diNguocChieu: "4 - 6 triệu đồng, trừ 2 điểm"
+  }
+};
+const TRAFFIC_NOTE = "Trả lời mức phạt ĐÚNG theo số liệu 'mucPhat' này, không dùng quy định cũ (Nghị định 100/123). Vượt đèn đỏ hiện KHÔNG còn tước bằng theo số tháng mà trừ điểm GPLX.";
+
 function getTrafficFineLookup(plateNumber = "", vehicleType = "oto") {
   const cleanPlate = (plateNumber || "").trim().toUpperCase().replace(/[\s\.\-]/g, "");
   const prefix = cleanPlate.substring(0, 2);
@@ -975,12 +999,9 @@ function getTrafficFineLookup(plateNumber = "", vehicleType = "oto") {
     bienSo: plateNumber || "Chưa cung cấp",
     tinhThanhDangKy: tinhThanh,
     loaiPhuongTien: loaiXeStr,
-    mucPhatDienHinhNghiDinh100: {
-      vuotDenDo: vehicleType === "xemay" ? "800.000đ - 1.000.000đ (Tước GPLX 1 - 3 tháng)" : "4.000.000đ - 6.000.000đ (Tước GPLX 1 - 3 tháng)",
-      chayQuaTocDo: vehicleType === "xemay" ? "300.000đ - 5.000.000đ tùy mức quá tốc độ" : "800.000đ - 12.000.000đ tùy mức vượt quá tốc độ",
-      diSaiLanDuong: vehicleType === "xemay" ? "400.000đ - 600.000đ" : "4.000.000đ - 6.000.000đ (Tước GPLX 1 - 3 tháng)",
-      diVaoDuongCam: vehicleType === "xemay" ? "400.000đ - 600.000đ" : "2.000.000đ - 3.000.000đ"
-    },
+    canCu: "Nghị định 168/2024/NĐ-CP",
+    mucPhat: TRAFFIC_FINES[vehicleType === "xemay" || vehicleType === "xedien" ? "xemay" : "oto"],
+    luuY: TRAFFIC_NOTE,
     kenhTraCuuChinhThuc: [
       "Trang thông tin điện tử Cục Cảnh sát Giao thông: csgt.vn (Mục Tra cứu phương tiện vi phạm giao thông qua hình ảnh)",
       "Cổng Dịch vụ công Quốc gia: dichvucong.gov.vn (Nộp phạt vi phạm giao thông trực tuyến)",
@@ -988,7 +1009,7 @@ function getTrafficFineLookup(plateNumber = "", vehicleType = "oto") {
     ],
     huongDanAI: `Bạn là trợ lý thông tin an toàn giao thông và quy định pháp luật giao thông đường bộ Việt Nam. 
 Người dùng đang tra cứu thông tin phạt nguội cho biển số '${plateNumber}' (loại xe: ${loaiXeStr}, xuất xứ đăng ký: ${tinhThanh}).
-Hãy trả lời người dùng:
+Hãy trả lời người dùng (nếu họ chỉ hỏi mức phạt, không đưa biển số, thì trả lời ngay theo 'mucPhat' và bỏ qua bước 1-3):
 1. Xác nhận biển số '${plateNumber}' thuộc tỉnh/thành phố '${tinhThanh}'.
 2. Giải thích rõ: Hệ thống cơ sở dữ liệu xử phạt hình ảnh thuộc thẩm quyền bảo mật của Cục CSGT (yêu cầu xác thực bảo mật trực tiếp trên csgt.vn hoặc VNeID).
 3. Hướng dẫn các bước tra cứu phạt nguội chuẩn và nhanh nhất: Truy cập csgt.vn -> Nhập biển số (ví dụ: ${plateNumber}) -> Chọn loại phương tiện -> Xem chi tiết địa điểm, hành vi vi phạm (nếu có).

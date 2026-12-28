@@ -769,14 +769,14 @@ const MCP_TOOLS = [
   },
   {
     name: "traffic_fine_lookup",
-    description: "Tra cứu thông tin phạt nguội giao thông và biển số xe ô tô, xe máy toàn quốc: Nhận diện tỉnh thành đăng ký, tra cứu mức phạt theo Nghị định 100/123 và hướng dẫn quy trình kiểm tra phạt nguội chuẩn từ Cục CSGT.",
+    description: "Tra cứu thông tin phạt nguội giao thông và biển số xe ô tô, xe máy toàn quốc: Nhận diện tỉnh thành đăng ký, tra cứu mức phạt theo Nghị định 168/2024. BẮT BUỘC gọi công cụ này khi người dùng hỏi mức phạt giao thông (vượt đèn đỏ, quá tốc độ, sai làn...), không cần biển số và hướng dẫn quy trình kiểm tra phạt nguội chuẩn từ Cục CSGT.",
     inputSchema: {
       type: "object",
       properties: {
         plateNumber: { type: "string", description: "Biển số xe cần tra cứu (ví dụ: '30A-123.45', '51H-99999', '29B-88888')" },
         vehicleType: { type: "string", description: "Loại phương tiện ('oto': ô tô, 'xemay': xe máy, 'xedien': xe điện)", default: "oto" }
       },
-      required: ["plateNumber"]
+      required: []
     }
   },
   {
