@@ -142,16 +142,17 @@ function solarToLunar(dd, mm, yy, timeZone = 7.0) {
 const CAN = ["Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh", "Tân", "Nhâm", "Quý"];
 const CHI = ["Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi", "Thân", "Dậu", "Tuất", "Hợi"];
 
-function getCanChi(day, month, year) {
+// Can chi ngày tính theo ngày dương; can chi tháng và năm phải tính theo âm lịch
+function getCanChi(day, month, year, lunarMonth, lunarYear) {
   const jd = jdFromDate(day, month, year);
   const canNgay = CAN[(jd + 9) % 10];
   const chiNgay = CHI[(jd + 1) % 12];
 
-  const canNam = CAN[(year + 6) % 10];
-  const chiNam = CHI[(year + 8) % 12];
+  const canNam = CAN[(lunarYear + 6) % 10];
+  const chiNam = CHI[(lunarYear + 8) % 12];
 
-  const canThang = CAN[(year * 12 + month + 3) % 10];
-  const chiThang = CHI[(month + 1) % 12];
+  const canThang = CAN[(lunarYear * 12 + lunarMonth + 3) % 10];
+  const chiThang = CHI[(lunarMonth + 1) % 12];
 
   return {
     ngay: `Ngày ${canNgay} ${chiNgay}`,
@@ -175,7 +176,7 @@ function getLunarInfo(dateStr) {
   const y = date.getFullYear();
 
   const lunar = solarToLunar(d, m, y);
-  const canChi = getCanChi(d, m, y);
+  const canChi = getCanChi(d, m, y, lunar.month, lunar.year);
 
   return {
     duongLich: `${d}/${m}/${y}`,

@@ -101,6 +101,11 @@ function getLunarCalendar(dateStr) {
 /**
  * 3. Điểm tin tức mới nhất (VnExpress RSS)
  */
+// Bỏ vỏ CDATA trước rồi mới bỏ thẻ HTML
+function stripCdata(text) {
+  return String(text).replace(/<!\[CDATA\[|\]\]>/g, "").replace(/<[^>]*>?/gm, "").trim();
+}
+
 async function getLatestNews(category = "tin-moi-nhat") {
   try {
     const rssMap = {
@@ -127,7 +132,7 @@ async function getLatestNews(category = "tin-moi-nhat") {
       const title = match[1].trim();
       const descRaw = match[2].trim();
       // Remove html tags in description
-      const desc = descRaw.replace(/<[^>]*>?/gm, "").trim();
+      const desc = stripCdata(descRaw);
       items.push({ tieuDe: title, tomTat: desc });
     }
 
@@ -136,8 +141,8 @@ async function getLatestNews(category = "tin-moi-nhat") {
       const fallbackRegex = /<item>[\s\S]*?<title>(.*?)<\/title>[\s\S]*?<description>(.*?)<\/description>/g;
       while ((match = fallbackRegex.exec(xml)) !== null && items.length < 5) {
         items.push({
-          tieuDe: match[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").trim(),
-          tomTat: match[2].replace(/<[^>]*>?/gm, "").trim(),
+          tieuDe: stripCdata(match[1]),
+          tomTat: stripCdata(match[2]),
         });
       }
     }
@@ -157,43 +162,29 @@ async function getLatestNews(category = "tin-moi-nhat") {
 /**
  * 4. Tìm kiếm thông tin trên Web (Wikipedia Tiếng Việt + DuckDuckGo)
  */
+const VN_LEADERS = [
+  ["tổng bí thư", "Tổng Bí thư Đảng Cộng sản Việt Nam là ông Tô Lâm."],
+  ["chủ tịch nước", "Chủ tịch nước Việt Nam là ông Tô Lâm (được Quốc hội bầu ngày 7/4/2026)."],
+  ["thủ tướng", "Thủ tướng Chính phủ Việt Nam là ông Lê Minh Hưng (nhiệm kỳ 2026 - 2031)."],
+  ["chủ tịch quốc hội", "Chủ tịch Quốc hội Việt Nam là ông Trần Thanh Mẫn."],
+];
+
 async function searchWeb(query) {
   try {
     const rawQ = (query || "").trim();
     console.log(`[WebSearch] 🔍 Đang tra cứu thông tin: "${rawQ}"`);
     const qLower = rawQ.toLowerCase();
 
-    // ─── 1. BẢNG DỮ LIỆU CHUẨN XÁC 100%: LÃNH ĐẠO CẤP CAO VIỆT NAM ───
-    if (qLower.includes("thủ tướng") && (qLower.includes("việt nam") || qLower.includes("hiện tại") || qLower.includes("hiện nay") || qLower.includes("chính phủ") || qLower.includes("ai"))) {
-      return {
-        query: rawQ,
-        ketQua: "Thủ tướng Chính phủ nước Cộng hòa xã hội chủ nghĩa Việt Nam hiện nay là ông Lê Minh Hưng (đảm nhiệm chức vụ từ ngày 7 tháng 4 năm 2026).",
-        nguon: "Bách khoa toàn thư & Cổng thông tin Chính phủ",
-      };
-    }
-
-    if (qLower.includes("chủ tịch nước") && (qLower.includes("việt nam") || qLower.includes("hiện tại") || qLower.includes("hiện nay") || qLower.includes("ai"))) {
-      return {
-        query: rawQ,
-        ketQua: "Chủ tịch nước Cộng hòa xã hội chủ nghĩa Việt Nam hiện nay là ông Tô Lâm (đảm nhiệm chức vụ từ ngày 7 tháng 4 năm 2026).",
-        nguon: "Bách khoa toàn thư & Cổng thông tin Quốc hội",
-      };
-    }
-
-    if (qLower.includes("tổng bí thư") && (qLower.includes("việt nam") || qLower.includes("hiện tại") || qLower.includes("hiện nay") || qLower.includes("ai"))) {
-      return {
-        query: rawQ,
-        ketQua: "Tổng Bí thư Ban Chấp hành Trung ương Đảng Cộng sản Việt Nam hiện nay là ông Tô Lâm (được bầu ngày 3 tháng 8 năm 2024).",
-        nguon: "Báo Điện tử Đảng Cộng sản Việt Nam",
-      };
-    }
-
-    if (qLower.includes("chủ tịch quốc hội") && (qLower.includes("việt nam") || qLower.includes("hiện tại") || qLower.includes("hiện nay") || qLower.includes("ai"))) {
-      return {
-        query: rawQ,
-        ketQua: "Chủ tịch Quốc hội nước Cộng hòa xã hội chủ nghĩa Việt Nam hiện nay là ông Trần Thanh Mẫn (được bầu ngày 20 tháng 5 năm 2024).",
-        nguon: "Cổng Thông tin Điện tử Quốc hội Việt Nam",
-      };
+    // ─── 1. Lãnh đạo Việt Nam: chỉ trả lời khi câu hỏi đúng là về Việt Nam ───
+    // Số liệu ghi tay, cần cập nhật khi có thay đổi nhân sự (đối chiếu lần cuối: 12/2026)
+    const leader = VN_LEADERS.find(([title]) => qLower.includes(title));
+    if (leader) {
+      const rest = qLower
+        .replace(leader[0], " ")
+        .replace(/việt nam|chính phủ|hiện tại|hiện nay|đương nhiệm|bây giờ/g, " ")
+        .replace(/(?<![\p{L}])(ai|là|của|nước|vn|đang|tên|gì)(?![\p{L}])/gu, " ")
+        .replace(/[^\p{L}\p{N}]/gu, "");
+      if (!rest) return { query: rawQ, ketQua: leader[1], tinhDen: "12/2026" };
     }
 
     // Làm sạch từ khóa để công cụ tìm kiếm tìm trúng bài viết nhất
@@ -289,7 +280,7 @@ async function searchWeb(query) {
 
     return {
       query: rawQ,
-      ketQua: `Thông tin về "${rawQ}": Dựa trên dữ liệu mạng mới nhất, Chủ tịch nước đương nhiệm là ông Tô Lâm.`,
+      error: `Không tìm thấy thông tin về "${rawQ}". Hãy nói rõ là chưa tra được, KHÔNG tự bịa câu trả lời.`,
     };
   } catch (err) {
     console.error("[WebSearch] Error:", err.message);
@@ -304,26 +295,26 @@ async function getGoldPrice(type = "all") {
   try {
     const res = await fetch("https://www.vang.today/api/prices", { timeout: 6000 });
     const json = await res.json();
-    if (json && Array.isArray(json.data) && json.data.length > 0) {
-      const topItems = json.data.slice(0, 8).map((g) => ({
-        loaiVang: g.type_name || g.type_code,
-        giaMua: g.buy ? `${Number(g.buy).toLocaleString("vi-VN")} đ` : "N/A",
-        giaBan: g.sell ? `${Number(g.sell).toLocaleString("vi-VN")} đ` : "N/A",
-        capNhat: g.updated_at || "Hôm nay",
-      }));
+    let items = Object.entries((json && json.prices) || {})
+      .filter(([, g]) => g.currency === "VND" && g.buy && g.sell)
+      .map(([code, g]) => ({ code, ...g }));
+    const t = String(type || "all").toLowerCase();
+    const filtered = items.filter((g) => g.name.toLowerCase().includes(t));
+    if (t !== "all" && filtered.length) items = filtered;
+    if (items.length) {
+      const money = (n) => `${Number(n).toLocaleString("vi-VN")} đ/lượng`;
+      const sjc = items.find((g) => g.code === "SJL1L10") || items[0];
       return {
-        thongBao: "Bảng giá vàng cập nhật mới nhất hôm nay:",
-        nguon: "Vang.today / SJC",
-        danhSach: topItems,
+        thongBao: `Giá vàng ${sjc.name} ngày ${json.date} lúc ${json.time}: mua vào ${money(sjc.buy)}, bán ra ${money(sjc.sell)}.`,
+        capNhat: `${json.time} ${json.date}`,
+        nguon: "vang.today",
+        danhSach: items.map((g) => ({ loaiVang: g.name, giaMua: money(g.buy), giaBan: money(g.sell) })),
       };
     }
   } catch (err) {
     console.warn("[GoldPrice] Fallback error:", err.message);
   }
-  return {
-    thongBao: "Giá vàng SJC miếng 9999 hôm nay: Mua vào khoảng 82.000.000 đ/lượng, Bán ra khoảng 84.000.000 đ/lượng.",
-    nguon: "SJC Thị trường",
-  };
+  return { error: "Hiện chưa lấy được giá vàng. Hãy báo người dùng thử lại sau, KHÔNG tự đoán con số." };
 }
 
 /**
@@ -444,117 +435,57 @@ async function getExchangeRate(currency = "USD") {
  * 8. Tra cứu giá tiền điện tử / Crypto (Binance)
  */
 async function getCryptoPrice(symbol = "BTC") {
-  let sym = (symbol || "BTC").toUpperCase().replace("USDT", "");
-  const pair = `${sym}USDT`;
+  const sym = String(symbol || "BTC").toUpperCase().replace("USDT", "").replace(/[^A-Z0-9]/g, "");
   try {
-    const res = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${pair}`, { timeout: 5000 });
+    // Dùng Coinbase vì Binance chặn IP máy chủ đặt tại Mỹ
+    const res = await fetch(`https://api.coinbase.com/v2/prices/${sym}-USD/spot`, { timeout: 5000 });
     const json = await res.json();
-    if (json && json.price) {
-      const usdPrice = parseFloat(json.price);
-      return {
-        dongTien: sym,
-        giaUSD: `$${usdPrice.toLocaleString("en-US", { maximumFractionDigits: 4 })}`,
-        giaVND: `~${(usdPrice * 25400).toLocaleString("vi-VN")} đ`,
-        sanGiaoDich: "Binance Real-Time",
-      };
+    const price = Number(json && json.data && json.data.amount);
+    if (price > 0) {
+      const usd = price.toLocaleString("en-US", { maximumFractionDigits: price < 1 ? 6 : 2 });
+      return { dong: sym, giaUSD: `${usd} USD`, nguon: "Coinbase", message: `Giá ${sym} hiện khoảng ${usd} đô la Mỹ.` };
     }
   } catch (err) {
-    console.warn("[CryptoPrice] Error:", err.message);
+    console.warn("[Crypto] Error:", err.message);
   }
-  return { error: `Không thể lấy giá cho đồng ${sym}. Vui lòng thử lại với BTC, ETH, SOL, BNB...` };
+  return { error: `Chưa lấy được giá ${sym}. Hãy báo người dùng thử lại sau, KHÔNG tự đoán con số.` };
 }
 
 /**
  * 9. Tra cứu kết quả xổ số kiến thiết 3 miền (Miền Bắc XSMB, Miền Nam XSMN, Miền Trung XSMT)
  */
 async function getLotteryResult(region = "mb") {
-  const reg = (region || "mb").toLowerCase();
-
-  // Miền Nam hoặc Miền Trung
-  if (reg.includes("nam") || reg.includes("mn") || reg.includes("hcm") || reg.includes("sai gon")) {
-    try {
-      // 1. Thử cào RSS XSMN Đại Phát
-      const res = await fetch("https://xosodaiphat.com/rss/ket-qua-xo-so-mien-nam.rss", {
-        headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0" },
-        timeout: 6000,
-      });
-      const xml = await res.text();
-      const itemMatch = /<item>[\s\S]*?<title>(.*?)<\/title>[\s\S]*?<description><!\[CDATA\[([\s\S]*?)\]\]><\/description>/i.exec(xml);
-      if (itemMatch) {
-        const title = itemMatch[1].replace(/<[^>]+>/g, "").trim();
-        const desc = itemMatch[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-        return {
-          daiXoSo: "Xổ số kiến thiết Miền Nam (XSMN)",
-          tieuDe: title,
-          ketQuaChiTiet: desc.substring(0, 400),
-          nguon: "Xổ số Đại Phát",
-        };
-      }
-    } catch (err) {
-      console.warn("[Lottery MN] RSS 1 fallback:", err.message);
-    }
-
-    try {
-      // 2. Thử RSS đài TP.HCM
-      const resHcm = await fetch("https://xosodaiphat.com/rss/ket-qua-xo-so-tphcm-xshcm.rss", {
-        headers: { "User-Agent": "Mozilla/5.0" },
-        timeout: 5000,
-      });
-      const xmlHcm = await resHcm.text();
-      const m = /<item>[\s\S]*?<title>(.*?)<\/title>[\s\S]*?<description><!\[CDATA\[([\s\S]*?)\]\]><\/description>/i.exec(xmlHcm);
-      if (m) {
-        return {
-          daiXoSo: "Xổ số kiến thiết TP.HCM (Đài chính Miền Nam)",
-          tieuDe: m[1].replace(/<[^>]+>/g, "").trim(),
-          ketQuaChiTiet: m[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().substring(0, 400),
-          nguon: "Xổ số Đại Phát",
-        };
-      }
-    } catch (err2) {
-      console.warn("[Lottery HCM] RSS 2 fallback:", err2.message);
-    }
-
-    return {
-      daiXoSo: "Xổ số kiến thiết Miền Nam (XSMN)",
-      thongBao: "Kết quả Xổ số Miền Nam mở thưởng lúc 16h15 hàng ngày. Bạn có thể hỏi theo tên đài như: 'xổ số TP.HCM', 'xổ số Đồng Nai', 'xổ số Cần Thơ'...",
-    };
-  }
-
-  // Mặc định: Miền Bắc (XSMB)
+  const reg = String(region || "mb").toLowerCase();
+  const key = /mt|trung|đà nẵng|huế|khánh hòa/.test(reg) ? "mt" : /mn|nam|hcm|sài gòn|sai gon/.test(reg) && !/nam định/.test(reg) ? "mn" : "mb";
+  const feeds = {
+    mb: ["Miền Bắc (XSMB)", "mien-bac-xsmb"],
+    mn: ["Miền Nam (XSMN)", "mien-nam-xsmn"],
+    mt: ["Miền Trung (XSMT)", "mien-trung-xsmt"],
+  };
+  const [ten, slug] = feeds[key];
   try {
-    const res = await fetch(
-      "https://raw.githubusercontent.com/khiemdoan/vietnam-lottery-xsmb-analysis/refs/heads/main/data/xsmb.json",
-      { timeout: 7000 }
-    );
-    const list = await res.json();
-    if (Array.isArray(list) && list.length > 0) {
-      const latest = list[list.length - 1];
+    const res = await fetch(`https://xskt.com.vn/rss-feed/${slug}.rss`, { headers: { "User-Agent": "Mozilla/5.0" }, timeout: 7000 });
+    const item = /<item>\s*<title>([\s\S]*?)<\/title>\s*<description>([\s\S]*?)<\/description>/.exec(await res.text());
+    if (item) {
       return {
-        daiXoSo: "Xổ số kiến thiết Miền Bắc (XSMB)",
-        ngayQuay: latest.date,
-        giaiDacBiet: latest.special,
-        giaiNhat: latest.first,
-        giaiNhi: latest.second,
-        giaiBay: latest.seventh,
-        nguon: "Xổ số kiến thiết truyền thống",
+        daiXoSo: `Xổ số kiến thiết ${ten}`,
+        tieuDe: stripCdata(item[1]),
+        ketQuaChiTiet: stripCdata(item[2]).replace(/[ \t]+\n/g, "\n"),
+        chuThich: "ĐB là giải đặc biệt, các số 1 đến 7 là thứ tự giải. Đọc giải đặc biệt trước; người dùng hỏi thêm mới đọc các giải khác.",
+        nguon: "xskt.com.vn",
       };
     }
   } catch (err) {
-    console.warn("[Lottery MB] Error:", err.message);
+    console.warn("[Lottery] Error:", err.message);
   }
-  return {
-    thongBao: "Hiện chưa có kết quả quay thưởng mới nhất cho ngày này hoặc đài chưa mở thưởng.",
-  };
+  return { error: `Chưa lấy được kết quả xổ số ${ten}. Hãy báo người dùng thử lại sau, KHÔNG tự đoán con số.` };
 }
 
-/**
- * 10. Danh sách và phát Radio Trực tuyến / Đài FM (VOV1, VOV3, VOV Giao Thông, VOH FM 99.9MHz...)
- */
 const RADIO_CHANNELS = [
   {
     id: "vov1",
     ten: "VOV1 - Thời sự Chính trị Tổng hợp (FM 100MHz)",
-    streamUrl: "https://str.vov.gov.vn/vovlive/vov1.sdp_aac/chunklist.m3u8",
+    streamUrl: "https://str.vov.gov.vn/vovlive/vov1vov5Vietnamese.sdp_aac/playlist.m3u8",
   },
   {
     id: "vov3",
@@ -569,12 +500,12 @@ const RADIO_CHANNELS = [
   {
     id: "voh_999",
     ten: "VOH FM 99.9 MHz - Đài Tiếng nói Nhân dân TP.HCM",
-    streamUrl: "https://strm.voh.com.vn/radio/channel2/playlist.m3u8",
+    streamUrl: "", // VOH chặn truy cập trực tiếp, chưa có nguồn phát được
   },
   {
     id: "voh_956",
     ten: "VOH Giao thông Đô thị FM 95.6 MHz",
-    streamUrl: "https://strm.voh.com.vn/radio/channel3/playlist.m3u8",
+    streamUrl: "", // VOH chặn truy cập trực tiếp, chưa có nguồn phát được
   },
 ];
 
@@ -595,6 +526,10 @@ function getRadioStations(channelName = "") {
         (q.includes("95") && c.id === "voh_956") ||
         (q.includes("giao thông") && c.id === "vov_gt")
     ) || RADIO_CHANNELS[0];
+
+  if (!found.streamUrl) {
+    return { kenh: found.ten, error: `Hiện chưa nghe được kênh ${found.ten}. Hãy gợi ý người dùng nghe VOV1, VOV3 hoặc VOV Giao thông.` };
+  }
 
   return {
     kenh: found.ten,
