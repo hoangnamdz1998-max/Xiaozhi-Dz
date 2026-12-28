@@ -1559,6 +1559,10 @@
       return;
     }
 
+    // 1b. Khớp theo mã công cụ (thẻ trong danh sách "Xem tất cả")
+    const byId = Object.entries(TOOL_CATALOG).find(([, item]) => item.toolId === cleanText);
+    if (byId) return openToolDetailByText(byId[0], icon);
+
     // 2. Partial match
     for (const [key, item] of Object.entries(TOOL_CATALOG)) {
       if (cleanText.toLowerCase().includes(key.toLowerCase()) || key.toLowerCase().includes(cleanText.toLowerCase())) {
@@ -1608,9 +1612,9 @@
   });
 
   // Enter key
-  ['inp-name','inp-wss'].forEach(id =>
-    document.getElementById(id).addEventListener('keydown', e => e.key === 'Enter' && doConnect())
-  );
+  ['free','pro'].forEach(type => ['inp-name-','inp-wss-'].forEach(prefix =>
+    document.getElementById(prefix + type).addEventListener('keydown', e => e.key === 'Enter' && doConnect(type))
+  ));
 
   // ─── Bonion AI Tools ────────────────────────────
   let bonionLoaded = false;
@@ -1623,7 +1627,6 @@
       const d = await r.json();
       const tools = d.bonion || [];
       document.getElementById('bonion-count').textContent = tools.length;
-      document.getElementById('total-tools-badge').textContent = (6 + tools.length);
 
       const icons = {'Giáo':'📚','Tra':'🔍','Tư Vấn':'💼','Bác':'🩺','Kể':'📖','Xem':'🔮','Trợ':'🤖','Phân':'📊','Kết':'🎰','Tin':'📰','Hôm':'🍜','Công':'🍳','Hướng':'🗺️','Chuyên':'👨‍🍳','Ai là':'🎮','Thần':'✨','Giải':'🧮','Thi':'🚗','Lịch':'📅','Từ':'📘','Địa':'🏛️','Tìm':'📍','Định':'💰','Làm':'✍️','Xổ':'🎲','Giá':'⛽','Tiếu':'😂','Thầy':'🧭','time':'🕐','expert':'👨‍⚕️','realtime':'🌐','traffic':'🚗'};
       function getIcon(name) {
@@ -1658,14 +1661,16 @@
       const r = await fetch(`${API}/api/location`);
       const d = await r.json();
       if (d && d.location) {
-        document.getElementById('auto-location-badge').textContent = d.location;
+        const badge = document.getElementById('auto-location-badge');
+        if (badge) badge.textContent = d.location;
       }
     } catch (e) {}
 
     try {
       const geo = await fetch('https://ipapi.co/json/').then(res => res.json());
       if (geo && geo.city) {
-        document.getElementById('auto-location-badge').textContent = geo.city + (geo.region ? ', ' + geo.region : '');
+        const badge = document.getElementById('auto-location-badge');
+        if (badge) badge.textContent = geo.city + (geo.region ? ', ' + geo.region : '');
         await fetch(`${API}/api/location`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
