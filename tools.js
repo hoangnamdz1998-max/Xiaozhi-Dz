@@ -177,6 +177,7 @@ async function searchWeb(query) {
 
     // ─── 1. Lãnh đạo Việt Nam: chỉ trả lời khi câu hỏi đúng là về Việt Nam ───
     // Số liệu ghi tay, cần cập nhật khi có thay đổi nhân sự (đối chiếu lần cuối: 12/2026)
+    // Nguồn: qdnd.vn/chinh-tri (bài 07/4/2026) và bài tổng hợp nghị quyết bầu lãnh đạo trên luatvietnam.vn
     const leader = VN_LEADERS.find(([title]) => qLower.includes(title));
     if (leader) {
       const rest = qLower
@@ -184,7 +185,7 @@ async function searchWeb(query) {
         .replace(/việt nam|chính phủ|hiện tại|hiện nay|đương nhiệm|bây giờ/g, " ")
         .replace(/(?<![\p{L}])(ai|là|của|nước|vn|đang|tên|gì)(?![\p{L}])/gu, " ")
         .replace(/[^\p{L}\p{N}]/gu, "");
-      if (!rest) return { query: rawQ, ketQua: leader[1], tinhDen: "12/2026" };
+      if (!rest) return { query: rawQ, ketQua: leader[1], tinhDen: "12/2026", nguon: "Báo Quân đội Nhân dân, LuatVietnam" };
     }
 
     // Làm sạch từ khóa để công cụ tìm kiếm tìm trúng bài viết nhất
@@ -500,12 +501,12 @@ const RADIO_CHANNELS = [
   {
     id: "voh_999",
     ten: "VOH FM 99.9 MHz - Đài Tiếng nói Nhân dân TP.HCM",
-    streamUrl: "", // VOH chặn truy cập trực tiếp, chưa có nguồn phát được
+    streamUrl: "https://strm.voh.com.vn/radio/channel2/playlist.m3u8",
   },
   {
     id: "voh_956",
     ten: "VOH Giao thông Đô thị FM 95.6 MHz",
-    streamUrl: "", // VOH chặn truy cập trực tiếp, chưa có nguồn phát được
+    streamUrl: "https://strm.voh.com.vn/radio/channel3/playlist.m3u8",
   },
 ];
 
@@ -526,10 +527,6 @@ function getRadioStations(channelName = "") {
         (q.includes("95") && c.id === "voh_956") ||
         (q.includes("giao thông") && c.id === "vov_gt")
     ) || RADIO_CHANNELS[0];
-
-  if (!found.streamUrl) {
-    return { kenh: found.ten, error: `Hiện chưa nghe được kênh ${found.ten}. Hãy gợi ý người dùng nghe VOV1, VOV3 hoặc VOV Giao thông.` };
-  }
 
   return {
     kenh: found.ten,
