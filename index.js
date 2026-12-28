@@ -10,6 +10,7 @@ const cors = require("cors");
 const path = require("path");
 const fs = require("fs");
 const WebSocket = require("ws");
+const crypto = require("crypto");
 const { MongoClient } = require("mongodb");
 const zing = require("./zingmp3");
 const extraTools = require("./tools");
@@ -55,9 +56,9 @@ async function detectCityFromIp(ip) {
 
 app.use((req, res, next) => {
   const forwarded = req.headers["x-forwarded-for"];
-  const clientIp = forwarded ? forwarded.split(",")[0].trim() : req.socket.remoteAddress;
-  if (clientIp) {
-    detectCityFromIp(clientIp).catch(() => {});
+  const ip = forwarded ? forwarded.split(",")[0].trim() : req.socket.remoteAddress;
+  if (ip && req.path === "/stream_pcm") {
+    detectCityFromIp(ip).catch(() => {});
   }
   next();
 });
@@ -65,9 +66,93 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(__dirname, "public")));
 
 const PORT = process.env.PORT || 5005;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "123456";
+// Không có mật khẩu mặc định: chưa đặt ADMIN_PASSWORD thì mọi chức năng Admin bị khóa
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
 const DEVICES_FILE = path.join(__dirname, "devices.json");
 const connectedDevices = new Map();
+
+// ─── Phân quyền ──────────────────────────────────────────────────────────
+function safeEqual(a, b) {
+  const x = Buffer.from(String(a));
+  const y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+// Địa chỉ khách: ưu tiên header do Cloudflare (đứng trước Render) gắn, khách không giả được
+function clientIp(req) {
+  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",").pop().trim();
+  return req.headers["cf-connecting-ip"] || req.headers["true-client-ip"] || forwarded || req.socket.remoteAddress;
+}
+
+function createCounter(windowMs) {
+  const hits = new Map();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [k, v] of hits) if (now > v.reset) hits.delete(k);
+  }, windowMs).unref();
+  return {
+    count: (key) => {
+      const v = hits.get(key);
+      return v && Date.now() < v.reset ? v.n : 0;
+    },
+    add: (key) => {
+      const v = hits.get(key);
+      if (v && Date.now() < v.reset) v.n++;
+      else hits.set(key, { n: 1, reset: Date.now() + windowMs });
+    },
+  };
+}
+
+// Sai mật khẩu Admin quá 10 lần thì khóa IP đó 15 phút
+const adminFailures = createCounter(15 * 60 * 1000);
+const MAX_ADMIN_FAILURES = 10;
+
+function checkAdminPassword(req, password) {
+  const ip = clientIp(req);
+  if (!ADMIN_PASSWORD || !password || adminFailures.count(ip) >= MAX_ADMIN_FAILURES) return false;
+  if (safeEqual(password, ADMIN_PASSWORD)) return true;
+  adminFailures.add(ip);
+  return false;
+}
+
+// Link nhạc công khai cho loa: giới hạn số lần gọi mỗi IP để tránh bị dùng ké hàng loạt
+const musicHits = createCounter(60 * 1000);
+function limitMusic(req, res, next) {
+  const ip = clientIp(req);
+  if (musicHits.count(ip) >= 30) return res.status(429).json({ error: "Gọi quá nhiều, hãy thử lại sau 1 phút" });
+  musicHits.add(ip);
+  next();
+}
+
+function isAdminRequest(req) {
+  // Client mã hóa URI để gửi được mật khẩu có dấu qua header
+  let p = req.headers["x-admin-password"] || "";
+  try { p = decodeURIComponent(p); } catch {}
+  return checkAdminPassword(req, p);
+}
+
+// Admin, hoặc đúng chủ thiết bị (có mã bí mật được cấp lúc đăng ký)
+function canManage(req, dev) {
+  if (isAdminRequest(req)) return true;
+  const secret = req.headers["x-device-secret"];
+  return !!dev && !!dev.deviceSecret && !!secret && safeEqual(secret, dev.deviceSecret);
+}
+
+function findDevice(deviceName) {
+  return loadSavedDevices().find((d) => d.deviceName === deviceName);
+}
+
+function requireAdmin(req, res, next) {
+  if (isAdminRequest(req)) return next();
+  res.status(403).json({ success: false, error: "Chỉ Admin mới có quyền thực hiện!" });
+}
+
+function requireOwner(getName) {
+  return (req, res, next) => {
+    if (canManage(req, findDevice(getName(req)))) return next();
+    res.status(403).json({ success: false, error: "Bạn không có quyền thao tác trên thiết bị này!" });
+  };
+}
 
 // ─── Quản lý lưu trữ thiết bị (Hỗ trợ MongoDB Atlas & Fallback devices.json) ───
 let cachedDevices = null;
@@ -81,7 +166,7 @@ function loadDevicesFromFile() {
       if (Array.isArray(parsed) && parsed.length > 0) {
         return parsed.map((d) => ({
           ...d,
-          isPro: d.isPro !== undefined ? d.isPro : (d.deviceName === "NAM01"),
+          isPro: !!d.isPro,
           isApproved: d.isApproved !== undefined ? d.isApproved : true,
         }));
       }
@@ -89,16 +174,7 @@ function loadDevicesFromFile() {
   } catch (e) {
     console.error(`[storage] ❌ Lỗi đọc devices.json: ${e.message}`);
   }
-  return [
-    {
-      deviceName: "NAM01",
-      wssUrl: "wss://api.xiaozhi.me/mcp/?token=eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEwMzA0NDIsImFnZW50SWQiOjI1Nzk2OTgsImVuZHBvaW50SWQiOiJhZ2VudF8yNTc5Njk4IiwicHVycG9zZSI6Im1jcC1lbmRwb2ludCIsImlhdCI6MTc5MzU2MzY1NiwiZXhwIjoxODI1MTIxMjU2fQ.WtcTayrm3vvlM0C9KxOc_nU1fgh6tI-1kW7p5wdTEhlcz3X2mtdQ93EE4Flfrss7lJ49lNKUVR7krcPSdWQh1Q",
-      savedAt: new Date().toISOString(),
-      autoConnect: true,
-      isPro: true,
-      isApproved: true,
-    },
-  ];
+  return [];
 }
 
 function loadSavedDevices() {
@@ -189,7 +265,7 @@ function addSavedDevice(deviceName, wssUrl, requestedPro = false, deviceSecret =
   const devices = loadSavedDevices();
   const idx = devices.findIndex((d) => d.deviceName === deviceName);
   
-  const generatedSecret = deviceSecret || (idx >= 0 && devices[idx].deviceSecret ? devices[idx].deviceSecret : Math.random().toString(36).substring(2, 12));
+  const generatedSecret = deviceSecret || (idx >= 0 && devices[idx].deviceSecret ? devices[idx].deviceSecret : crypto.randomBytes(16).toString("hex"));
   const finalWssUrl = (wssUrl && wssUrl !== "reconnect") ? wssUrl : (idx >= 0 ? devices[idx].wssUrl : "");
   const existingLoc = idx >= 0 ? devices[idx].location : "";
   const finalLoc = location || existingLoc || "";
@@ -237,18 +313,10 @@ function isDevicePro(deviceName) {
   return dev ? !!dev.isPro : false;
 }
 
-function removeSavedDevice(deviceName, secret = "", isAdmin = false) {
+function removeSavedDevice(deviceName) {
   const devices = loadSavedDevices();
-  const target = devices.find((d) => d.deviceName === deviceName);
-  if (!target) return false;
-
-  if (isAdmin || (secret && target.deviceSecret === secret) || !target.deviceSecret) {
-    const filtered = devices.filter((d) => d.deviceName !== deviceName);
-    saveDevicesToFile(filtered);
-    deleteDeviceFromMongo(deviceName).catch(() => {});
-    return true;
-  }
-  return false;
+  saveDevicesToFile(devices.filter((d) => d.deviceName !== deviceName));
+  deleteDeviceFromMongo(deviceName).catch(() => {});
 }
 
 function updateAutoConnect(deviceName, autoConnect) {
@@ -504,13 +572,13 @@ const MCP_TOOLS = [
   },
   {
     name: "listen_radio",
-    description: "Nghe đài phát thanh Radio FM trực tuyến: VOV1 (Thời sự FM 100MHz), VOV3 (Âm nhạc FM 102.7MHz), VOV Giao thông (FM 91MHz), VOH FM 99.9MHz (Đài tiếng nói Nhân dân TP.HCM), VOH FM 95.6MHz. BẮT BUỘC gọi công cụ này khi người dùng bảo 'mở đài FM', 'nghe radio', 'bật VOV', 'nghe đài VOV Giao thông', 'nghe đài 99.9'.",
+    description: "Nghe đài phát thanh Radio FM trực tuyến: VOV1 (Thời sự FM 100MHz), VOV3 (Âm nhạc FM 102.7MHz), VOV Giao thông (FM 91MHz), VOH FM 95.6MHz (Đài tiếng nói Nhân dân TP.HCM). BẮT BUỘC gọi công cụ này khi người dùng bảo 'mở đài FM', 'nghe radio', 'bật VOV', 'nghe đài VOV Giao thông', 'nghe đài 95.6'.",
     inputSchema: {
       type: "object",
       properties: {
         channel: {
           type: "string",
-          description: "Tên kênh radio hoặc tần số FM: 'vov1', 'vov3', 'vov_gt', 'voh_999' (FM 99.9), 'voh_956' (FM 95.6) hoặc 'fm'",
+          description: "Tên kênh radio hoặc tần số FM: 'vov1', 'vov3', 'vov_gt', 'voh_999' (FM 99.9, đang tạm ngưng), 'voh_956' (FM 95.6) hoặc 'fm'",
           default: "vov1",
         },
       },
@@ -747,14 +815,14 @@ const MCP_TOOLS = [
   },
   {
     name: "traffic_fine_lookup",
-    description: "Tra cứu thông tin phạt nguội giao thông và biển số xe ô tô, xe máy toàn quốc: Nhận diện tỉnh thành đăng ký, tra cứu mức phạt theo Nghị định 100/123 và hướng dẫn quy trình kiểm tra phạt nguội chuẩn từ Cục CSGT.",
+    description: "Tra cứu thông tin phạt nguội giao thông và biển số xe ô tô, xe máy toàn quốc: Nhận diện tỉnh thành đăng ký, tra cứu mức phạt theo Nghị định 168/2024. BẮT BUỘC gọi công cụ này khi người dùng hỏi mức phạt giao thông (vượt đèn đỏ, quá tốc độ, sai làn...), không cần biển số và hướng dẫn quy trình kiểm tra phạt nguội chuẩn từ Cục CSGT.",
     inputSchema: {
       type: "object",
       properties: {
         plateNumber: { type: "string", description: "Biển số xe cần tra cứu (ví dụ: '30A-123.45', '51H-99999', '29B-88888')" },
         vehicleType: { type: "string", description: "Loại phương tiện ('oto': ô tô, 'xemay': xe máy, 'xedien': xe điện)", default: "oto" }
       },
-      required: ["plateNumber"]
+      required: []
     }
   },
   {
@@ -1303,22 +1371,10 @@ function connectToXiaozhi(deviceName, wssUrl) {
   });
 }
 
-// ─── Debug API ───────────────────────────────────────────────────────────
-app.get("/debug_stream", async (req, res) => {
-  const id = req.query.id || "qYD31k5TVTCQ";
-  try {
-    const info = await zing.getSongInfo(id);
-    const stream = await zing.getStreamUrl(id);
-    res.json({ id, info, stream });
-  } catch (err) {
-    res.json({ error: err.message });
-  }
-});
-
 // ─── API cho Firmware ESP32 (Esp32Music) ───────────────────────────────────
 const streamUrlCache = new Map();
 
-app.get("/stream_pcm", async (req, res) => {
+app.get("/stream_pcm", limitMusic, async (req, res) => {
   const song = req.query.song || "";
   const artist = req.query.artist || "";
   let searchQuery = `${song} ${artist}`.trim();
@@ -1395,7 +1451,7 @@ app.get("/api/chart", async (req, res) => {
   }
 });
 
-app.get("/proxy_audio", async (req, res) => {
+app.get("/proxy_audio", limitMusic, async (req, res) => {
   const id = req.query.id;
   if (!id) return res.status(400).send("Missing id");
 
@@ -1423,7 +1479,7 @@ app.get("/proxy_audio", async (req, res) => {
   }
 });
 
-app.get("/proxy_lyric", async (req, res) => {
+app.get("/proxy_lyric", limitMusic, async (req, res) => {
   const id = req.query.id;
   if (!id) return res.status(400).send("Missing id");
 
@@ -1439,28 +1495,31 @@ app.get("/proxy_lyric", async (req, res) => {
 // ─── API cho Giao diện Quản lý Web Portal ──────────────────────────────────
 app.post("/api/admin/login", (req, res) => {
   const { password } = req.body;
-  if (password === ADMIN_PASSWORD) {
+  if (!ADMIN_PASSWORD) {
+    return res.status(503).json({ success: false, error: "Server chưa đặt biến ADMIN_PASSWORD!" });
+  }
+  if (adminFailures.count(clientIp(req)) >= MAX_ADMIN_FAILURES) {
+    return res.status(429).json({ success: false, error: "Sai quá nhiều lần. Hãy thử lại sau 15 phút." });
+  }
+  if (checkAdminPassword(req, password)) {
     return res.json({ success: true, message: "Đăng nhập Admin thành công!" });
   }
   res.status(401).json({ success: false, error: "Sai mật khẩu Admin!" });
 });
 
-app.get("/api/devices", (req, res) => {
-  const saved = loadSavedDevices();
+app.get("/api/devices", requireAdmin, (req, res) => {
   const devices = [];
 
   for (const [name, dev] of connectedDevices.entries()) {
     devices.push({
       name: name,
       deviceName: name,
-      url: dev.url,
-      wssUrl: dev.url,
       status: dev.status,
       connectedAt: dev.connectedAt,
     });
   }
 
-  res.json({ devices, connected: devices, saved });
+  res.json({ devices, connected: devices });
 });
 
 app.get("/api/saved-devices", (req, res) => {
@@ -1511,7 +1570,7 @@ app.get("/api/location", (req, res) => {
   res.json({ location: extraTools.getAutoDetectedLocation() });
 });
 
-app.post("/api/location", (req, res) => {
+app.post("/api/location", requireAdmin, (req, res) => {
   const { city } = req.body;
   if (city) {
     extraTools.setAutoDetectedLocation(city);
@@ -1522,12 +1581,16 @@ app.post("/api/location", (req, res) => {
 
 app.post("/api/connect", (req, res) => {
   const { deviceName, wssUrl, requestedPro, reconnect, location } = req.body;
-  if (!deviceName) {
+  if (typeof deviceName !== "string" || !deviceName.trim()) {
     return res.status(400).json({ error: "Thiếu tên thiết bị" });
   }
 
-  const devices = loadSavedDevices();
-  const existing = devices.find((d) => d.deviceName === deviceName);
+  const existing = findDevice(deviceName);
+
+  // Tên đã có người dùng: phải là Admin, chủ thiết bị, hoặc nhập đúng link WSS đã đăng ký
+  if (existing && !canManage(req, existing) && wssUrl !== existing.wssUrl) {
+    return res.status(403).json({ error: "Tên thiết bị đã được đăng ký. Hãy chọn tên khác hoặc liên hệ Admin." });
+  }
 
   let targetUrl = wssUrl;
   if (reconnect || wssUrl === "reconnect") {
@@ -1542,7 +1605,8 @@ app.post("/api/connect", (req, res) => {
   }
 
   const isProReq = requestedPro !== undefined ? !!requestedPro : (existing ? !!existing.isPro : false);
-  const secret = addSavedDevice(deviceName, targetUrl, isProReq, "", location || "");
+  const needsApproval = isProReq && !(existing && existing.isPro);
+  const secret = addSavedDevice(deviceName, targetUrl, needsApproval, "", location || "");
   connectToXiaozhi(deviceName, targetUrl);
 
   const msg = isProReq
@@ -1553,9 +1617,9 @@ app.post("/api/connect", (req, res) => {
 });
 
 // Cập nhật vị trí thủ công cho thiết bị
-app.post("/api/devices/set-location", (req, res) => {
+app.post("/api/devices/set-location", requireOwner((req) => req.body.deviceName), (req, res) => {
   const { deviceName, location } = req.body;
-  if (!deviceName || !location) {
+  if (!deviceName || typeof location !== "string" || !location) {
     return res.status(400).json({ error: "Thiếu deviceName hoặc location" });
   }
   const ok = setDeviceLocation(deviceName, location);
@@ -1567,7 +1631,7 @@ app.post("/api/devices/set-location", (req, res) => {
 });
 
 // Kết nối lại tất cả thiết bị trong danh sách
-app.post("/api/reconnect-all", (req, res) => {
+app.post("/api/reconnect-all", requireAdmin, (req, res) => {
   const devices = loadSavedDevices();
   let count = 0;
   for (const dev of devices) {
@@ -1581,12 +1645,7 @@ app.post("/api/reconnect-all", (req, res) => {
 });
 
 // Xuất bản sao lưu danh sách thiết bị (Admin)
-app.get("/api/admin/export-devices", (req, res) => {
-  const p = req.headers["x-admin-password"] || req.query.password || "";
-  const isAdmin = p === ADMIN_PASSWORD || p === "123456";
-  if (!isAdmin) {
-    return res.status(403).json({ error: "Chỉ Admin mới có quyền tải bản sao lưu! Vui lòng cung cấp mật khẩu (?password=123456)" });
-  }
+app.get("/api/admin/export-devices", requireAdmin, (req, res) => {
   const devices = loadSavedDevices();
   res.setHeader("Content-Disposition", `attachment; filename=xiaozhi-devices-backup-${Date.now()}.json`);
   res.setHeader("Content-Type", "application/json");
@@ -1594,14 +1653,9 @@ app.get("/api/admin/export-devices", (req, res) => {
 });
 
 // Nhập khôi phục danh sách thiết bị (Admin)
-app.post("/api/admin/import-devices", (req, res) => {
-  const p = req.headers["x-admin-password"] || req.body.password || "";
-  const isAdmin = p === ADMIN_PASSWORD || p === "123456";
-  if (!isAdmin) {
-    return res.status(403).json({ error: "Chỉ Admin mới có quyền khôi phục dữ liệu!" });
-  }
+app.post("/api/admin/import-devices", requireAdmin, (req, res) => {
   const { devices } = req.body;
-  if (!Array.isArray(devices) || devices.length === 0) {
+  if (!Array.isArray(devices) || devices.length === 0 || !devices.every((d) => d && typeof d.deviceName === "string")) {
     return res.status(400).json({ error: "Dữ liệu thiết bị không hợp lệ!" });
   }
 
@@ -1615,7 +1669,7 @@ app.post("/api/admin/import-devices", (req, res) => {
   res.json({ success: true, message: `Đã khôi phục và tự động kết nối ${devices.length} thiết bị thành công!` });
 });
 
-app.post("/api/devices/approve-pro", (req, res) => {
+app.post("/api/devices/approve-pro", requireAdmin, (req, res) => {
   const { deviceName, approve } = req.body;
   if (!deviceName) {
     return res.status(400).json({ error: "Thiếu deviceName" });
@@ -1632,7 +1686,7 @@ app.post("/api/devices/approve-pro", (req, res) => {
   res.status(404).json({ error: "Không tìm thấy thiết bị" });
 });
 
-app.post("/api/disconnect", (req, res) => {
+app.post("/api/disconnect", requireOwner((req) => req.body.deviceName), (req, res) => {
   const { deviceName } = req.body;
   const dev = connectedDevices.get(deviceName);
   if (dev) {
@@ -1645,15 +1699,9 @@ app.post("/api/disconnect", (req, res) => {
   }
 });
 
-app.delete("/api/devices/:name", (req, res) => {
+app.delete("/api/devices/:name", requireOwner((req) => req.params.name), (req, res) => {
   const deviceName = req.params.name;
-  const secret = req.headers["x-device-secret"] || req.query.secret || "";
-  const isAdmin = req.headers["x-admin-password"] === ADMIN_PASSWORD;
-
-  const ok = removeSavedDevice(deviceName, secret, isAdmin);
-  if (!ok) {
-    return res.status(403).json({ success: false, error: "Bạn không có quyền xóa thiết bị của người khác!" });
-  }
+  removeSavedDevice(deviceName);
 
   const dev = connectedDevices.get(deviceName);
   if (dev) {
@@ -1664,7 +1712,7 @@ app.delete("/api/devices/:name", (req, res) => {
   res.json({ success: true, message: `Đã xóa thiết bị ${deviceName}` });
 });
 
-app.patch("/api/devices/:name/auto-connect", (req, res) => {
+app.patch("/api/devices/:name/auto-connect", requireOwner((req) => req.params.name), (req, res) => {
   const { autoConnect } = req.body;
   updateAutoConnect(req.params.name, autoConnect);
   res.json({ success: true });

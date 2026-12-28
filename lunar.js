@@ -142,16 +142,17 @@ function solarToLunar(dd, mm, yy, timeZone = 7.0) {
 const CAN = ["Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh", "Tân", "Nhâm", "Quý"];
 const CHI = ["Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi", "Thân", "Dậu", "Tuất", "Hợi"];
 
-function getCanChi(day, month, year) {
+// Can chi ngày tính theo ngày dương; can chi tháng và năm phải tính theo âm lịch
+function getCanChi(day, month, year, lunarMonth, lunarYear) {
   const jd = jdFromDate(day, month, year);
   const canNgay = CAN[(jd + 9) % 10];
   const chiNgay = CHI[(jd + 1) % 12];
 
-  const canNam = CAN[(year + 6) % 10];
-  const chiNam = CHI[(year + 8) % 12];
+  const canNam = CAN[(lunarYear + 6) % 10];
+  const chiNam = CHI[(lunarYear + 8) % 12];
 
-  const canThang = CAN[(year * 12 + month + 3) % 10];
-  const chiThang = CHI[(month + 1) % 12];
+  const canThang = CAN[(lunarYear * 12 + lunarMonth + 3) % 10];
+  const chiThang = CHI[(lunarMonth + 1) % 12];
 
   return {
     ngay: `Ngày ${canNgay} ${chiNgay}`,
@@ -161,10 +162,22 @@ function getCanChi(day, month, year) {
   };
 }
 
+// Nhận "2026-10-05" hoặc "5/10/2026" (ngày/tháng/năm kiểu Việt Nam)
+function parseDate(text) {
+  const value = String(text).trim();
+  let m, y, mo, d;
+  if ((m = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [y, mo, d] = [+m[1], +m[2], +m[3]];
+  else if ((m = value.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/))) [d, mo, y] = [+m[1], +m[2], +m[3]];
+  else throw new Error(`Không hiểu ngày "${value}", hãy dùng dạng ngày/tháng/năm`);
+  const date = new Date(y, mo - 1, d);
+  if (date.getMonth() !== mo - 1 || date.getDate() !== d) throw new Error(`Ngày không tồn tại: ${value}`);
+  return date;
+}
+
 function getLunarInfo(dateStr) {
   let date;
   if (dateStr) {
-    date = new Date(dateStr);
+    date = parseDate(dateStr);
   } else {
     // Current VN time (UTC+7)
     date = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
@@ -175,7 +188,7 @@ function getLunarInfo(dateStr) {
   const y = date.getFullYear();
 
   const lunar = solarToLunar(d, m, y);
-  const canChi = getCanChi(d, m, y);
+  const canChi = getCanChi(d, m, y, lunar.month, lunar.year);
 
   return {
     duongLich: `${d}/${m}/${y}`,

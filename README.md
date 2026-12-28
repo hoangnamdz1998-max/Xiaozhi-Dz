@@ -19,3 +19,7 @@ Máy chủ MCP Server Zing MP3 cho trợ lý Xiaozhi AI ESP32.
    - **Start Command**: `node index.js`
 5. Bấm **Deploy**.
 6. Sau khi deploy xong, truy cập URL Render để nhập token MCP Xiaozhi của bạn.
+
+## Biến môi trường trên Render
+- `ADMIN_PASSWORD` (bắt buộc): mật khẩu quản trị. Chưa đặt thì mọi chức năng Admin bị khóa.
+- `MONGODB_URI` (nên có): lưu thiết bị vĩnh viễn. Không có thì dữ liệu mất sau mỗi lần deploy.
