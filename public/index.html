@@ -3,308 +3,211 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>⚡ DZ AI Server – Xiaozhi MCP Portal</title>
+  <title>DZ AI Server – Xiaozhi MCP Portal</title>
   <meta name="description" content="Hệ sinh thái AI thông minh toàn diện cho thiết bị Xiaozhi ESP32 - DZ AI Server" />
   <link rel="icon" type="image/png" href="/logo-dz.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-    :root{
-      --bg:#0b0d14;
-      --surface:#10131e;
-      --card:#141724;
-      --border:rgba(255,255,255,0.08);
-      --accent:#f97316;
-      --accent-hover:#ea580c;
-      --accent-glow:rgba(249,115,22,0.35);
-      --blue:#2563eb;
-      --green:#10b981;
-      --red:#ef4444;
-      --yellow:#f59e0b;
-      --text:#f8fafc;
-      --muted:#94a3b8;
-    }
-    html{scroll-behavior:smooth}
-    body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
-
-    /* orbs phong cách DZ */
-    .orb{position:fixed;border-radius:50%;filter:blur(140px);pointer-events:none;z-index:0;opacity:.22}
-    .o1{width:500px;height:500px;background:#f97316;top:-180px;left:-150px}
-    .o2{width:400px;height:400px;background:#2563eb;bottom:-100px;right:-100px}
-
-    .wrap{position:relative;z-index:1;max-width:860px;margin:0 auto;padding:0 1.25rem 4rem}
-
-    /* header */
-    header{text-align:center;padding:2.5rem 1rem 1.8rem}
-    .badge{display:inline-flex;align-items:center;gap:.4rem;background:rgba(249,115,22,.12);border:1px solid rgba(249,115,22,.3);color:#fb923c;padding:.28rem .9rem;border-radius:99px;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:1rem}
-    .dot{width:7px;height:7px;border-radius:50%;background:#f97316;box-shadow:0 0 7px #f97316;animation:blink 1.8s ease-in-out infinite}
-    @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
-    h1{font-size:clamp(1.9rem,5.5vw,2.8rem);font-weight:800;background:linear-gradient(135deg,#ffffff 0%,#fed7aa 45%,#f97316 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1.15;margin-bottom:.5rem}
-    header p{color:var(--muted);font-size:1rem;line-height:1.7;max-width:540px;margin:0 auto}
-
-    /* Guide bar */
-    .guide-bar{display:flex;gap:.75rem;margin-bottom:1.2rem}
-    .guide-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:.5rem;padding:.85rem 1rem;border-radius:12px;font-size:.85rem;font-weight:700;cursor:pointer;border:none;text-decoration:none;transition:all .25s}
-    .guide-btn.blue{background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;box-shadow:0 4px 15px rgba(37,99,235,.35)}
-    .guide-btn.blue:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(37,99,235,.5)}
-    .guide-btn.yellow{background:linear-gradient(135deg,#ea580c,#c2410c);color:#fff;box-shadow:0 4px 15px rgba(234,88,12,.35)}
-    .guide-btn.yellow:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(234,88,12,.5)}
-
-    /* Main connect card */
-    .main-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:1.8rem;margin-bottom:1.2rem;transition:border-color .3s;box-shadow:0 8px 30px rgba(0,0,0,0.3)}
-    .main-card:hover{border-color:rgba(249,115,22,.35)}
-    .card-label{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:1rem}
-
-    .form-row{margin-bottom:1rem}
-    label{display:block;font-size:.8rem;font-weight:600;color:var(--muted);margin-bottom:.4rem}
-    input{width:100%;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:.75rem 1rem;color:var(--text);font-size:.9rem;font-family:inherit;outline:none;transition:border-color .2s,box-shadow .2s}
-    input:focus{border-color:rgba(249,115,22,.6);box-shadow:0 0 0 3px rgba(249,115,22,.15)}
-    input::placeholder{color:rgba(148,163,184,.35)}
-
-    .btn-connect{width:100%;padding:.85rem;border-radius:12px;border:none;background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;font-size:.92rem;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.6rem;transition:all .25s;box-shadow:0 4px 18px rgba(249,115,22,.35);margin-top:.5rem}
-    .btn-connect:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 6px 25px rgba(249,115,22,.5)}
-    .btn-connect:disabled{opacity:.6;cursor:not-allowed;transform:none}
-
-    .btn-delete{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);color:var(--red);padding:.38rem .7rem;border-radius:8px;cursor:pointer;font-size:.75rem;font-weight:600;transition:all .2s}
-    .btn-delete:hover{background:rgba(239,68,68,.2)}
-
-    /* Message */
-    .msg{padding:.7rem 1rem;border-radius:10px;font-size:.83rem;font-weight:500;margin-top:.8rem;display:none}
-    .msg.ok{background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);color:var(--green)}
-    .msg.err{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);color:var(--red)}
-    .msg.show{display:block}
-
-    /* Devices list */
-    .devices-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:1.6rem;margin-bottom:1.2rem;box-shadow:0 8px 30px rgba(0,0,0,0.25)}
-    .devices-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
-    .device-count{font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
-    .device-count span{color:var(--accent);margin-left:.3rem}
-    .refresh-btn{background:rgba(255,255,255,.06);border:1px solid var(--border);color:var(--muted);padding:.3rem .7rem;border-radius:7px;font-size:.75rem;cursor:pointer;transition:all .2s}
-    .refresh-btn:hover{background:rgba(249,115,22,.15);border-color:rgba(249,115,22,.3);color:var(--text)}
-
-    .no-devices{text-align:center;padding:2rem;color:var(--muted);font-size:.85rem}
-    .no-devices span{display:block;font-size:2rem;margin-bottom:.5rem;opacity:.4}
-
-    /* Saved devices */
-    .saved-badge{display:inline-flex;align-items:center;gap:.3rem;padding:.18rem .6rem;border-radius:6px;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
-    .saved-badge.auto-on{background:rgba(16,185,129,.12);color:var(--green);border:1px solid rgba(16,185,129,.25)}
-    .saved-badge.auto-off{background:rgba(245,158,11,.1);color:var(--yellow);border:1px solid rgba(245,158,11,.2)}
-    .saved-badge.online{background:rgba(249,115,22,.15);color:#fb923c;border:1px solid rgba(249,115,22,.3)}
-
-    .saved-actions{display:flex;gap:.4rem;flex-shrink:0;flex-wrap:wrap}
-    .btn-sm{padding:.35rem .65rem;border-radius:7px;cursor:pointer;font-size:.72rem;font-weight:600;border:none;transition:all .2s;display:inline-flex;align-items:center;gap:.3rem}
-    .btn-remove{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);color:var(--red)}
-    .btn-remove:hover{background:rgba(239,68,68,.2)}
-
-    .saved-device-item{display:flex;align-items:center;gap:.8rem;padding:.85rem .95rem;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:12px;margin-bottom:.6rem;transition:all .25s}
-    .saved-device-item:hover{border-color:rgba(249,115,22,.35);background:rgba(249,115,22,.03)}
-    .saved-device-item .device-icon{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,rgba(249,115,22,.2),rgba(37,99,235,.15));display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0;border:1px solid rgba(249,115,22,.25)}
-    .saved-device-meta{display:flex;gap:.4rem;margin-top:.3rem;flex-wrap:wrap}
-    .saved-time{font-size:.68rem;color:var(--muted);margin-top:.2rem}
-
-    /* Tools - Bố cục 3 cột siêu gọn gàng phong cách DZ */
-    .tools-grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:.45rem;margin-bottom:1rem}
-    @media(max-width:768px){.tools-grid-3{grid-template-columns:repeat(2,1fr)}}
-    @media(max-width:480px){.tools-grid-3{grid-template-columns:1fr}}
-    .tool-chip{display:flex;align-items:center;gap:.5rem;padding:.55rem .75rem;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.07);border-radius:10px;font-size:.78rem;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all .2s;cursor:pointer;user-select:none;position:relative}
-    .tool-chip:hover{border-color:rgba(249,115,22,.6);background:rgba(249,115,22,.12);color:#fff;transform:translateY(-2px);box-shadow:0 4px 15px rgba(249,115,22,0.25)}
-    .tool-chip::after{content:"ⓘ";font-size:.7rem;color:rgba(255,255,255,.3);margin-left:auto;opacity:.5;transition:all .2s}
-    .tool-chip:hover::after{color:#fb923c;opacity:1}
-    .tool-chip span.chip-icon{font-size:1.15rem;flex-shrink:0}
-    .tool-chip span.chip-text{overflow:hidden;text-overflow:ellipsis}
-
-    /* Tool Detail Modal */
-    .tool-modal-backdrop{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:99999;align-items:center;justify-content:center;padding:1rem;opacity:0;transition:opacity .2s ease-out}
-    .tool-modal-backdrop.show{display:flex;opacity:1}
-    .tool-modal-box{background:linear-gradient(135deg,#121522 0%,#171b2d 100%);border:1.5px solid rgba(249,115,22,0.45);box-shadow:0 25px 60px rgba(0,0,0,0.85),0 0 35px rgba(249,115,22,0.25);border-radius:20px;max-width:540px;width:100%;max-height:88vh;overflow-y:auto;padding:1.4rem;position:relative;transform:scale(0.92);transition:transform .25s cubic-bezier(0.16,1,0.3,1)}
-    .tool-modal-backdrop.show .tool-modal-box{transform:scale(1)}
-    .tool-modal-close{position:absolute;top:1rem;right:1.1rem;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:var(--muted);width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.25rem;cursor:pointer;transition:all .2s}
-    .tool-modal-close:hover{background:rgba(239,68,68,0.25);color:#ef4444;border-color:rgba(239,68,68,0.4)}
-    .tool-modal-header{display:flex;align-items:center;gap:1rem;margin-bottom:1.1rem;padding-bottom:1rem;border-bottom:1px solid rgba(255,255,255,0.08)}
-    .tool-modal-icon{width:54px;height:54px;border-radius:14px;background:linear-gradient(135deg,rgba(249,115,22,0.2),rgba(2,132,199,0.2));border:1.5px solid rgba(249,115,22,0.4);display:flex;align-items:center;justify-content:center;font-size:2rem;flex-shrink:0;box-shadow:0 6px 20px rgba(0,0,0,0.4)}
-    .tool-modal-tier{font-size:0.68rem;font-weight:800;padding:0.18rem 0.6rem;border-radius:99px;letter-spacing:0.05em;text-transform:uppercase}
-    .tool-modal-tier.pro{background:rgba(249,115,22,0.2);color:#fb923c;border:1px solid rgba(249,115,22,0.4)}
-    .tool-modal-tier.free{background:rgba(16,185,129,0.2);color:#10b981;border:1px solid rgba(16,185,129,0.4)}
-    .tool-modal-id{font-size:0.7rem;color:#94a3b8;font-family:monospace;background:rgba(0,0,0,0.35);padding:0.15rem 0.5rem;border-radius:6px;border:1px solid rgba(255,255,255,0.06)}
-    .tool-modal-title{font-size:1.15rem;font-weight:800;color:#fff;margin-top:0.35rem;line-height:1.3}
-    .tool-modal-section{margin-bottom:1.1rem}
-    .tool-modal-label{font-size:0.72rem;font-weight:800;color:#fb923c;letter-spacing:0.05em;margin-bottom:0.45rem;text-transform:uppercase;display:flex;align-items:center;gap:0.3rem}
-    .tool-modal-desc{font-size:0.85rem;color:#cbd5e1;line-height:1.6;background:rgba(0,0,0,0.25);padding:0.8rem 1rem;border-radius:12px;border:1px solid rgba(255,255,255,0.06)}
-    .tool-modal-samples{display:flex;flex-direction:column;gap:0.45rem}
-    .sample-bubble{background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.25);border-radius:10px;padding:0.6rem 0.9rem;font-size:0.82rem;color:#e2e8f0;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;transition:all .2s;cursor:pointer}
-    .sample-bubble:hover{background:rgba(56,189,248,0.18);border-color:rgba(56,189,248,0.45);color:#38bdf8;transform:translateX(3px)}
-    .sample-copy-hint{font-size:0.7rem;color:#38bdf8;opacity:0.85;flex-shrink:0}
-    .tool-modal-btn{background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;border:none;font-weight:700;font-size:0.85rem;padding:0.65rem 1.4rem;border-radius:10px;cursor:pointer;transition:all .2s;box-shadow:0 4px 15px rgba(249,115,22,0.35)}
-    .tool-modal-btn:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(249,115,22,0.5)}
-
-    @media(max-width:580px){
-      .wrap{padding:0 0.8rem 3rem}
-      header{padding:2rem 0.5rem 1.5rem}
-      h1{font-size:1.7rem}
-      .main-card{padding:1.2rem}
-      .devices-card{padding:1.2rem}
-      .saved-device-item{flex-direction:column;align-items:flex-start}
-      .saved-actions{width:100%;justify-content:flex-end;margin-top:0.4rem}
-      #admin-modal > div:nth-child(2) > div{flex-direction:column}
-      #admin-modal > div:nth-child(2) > div button{width:100%}
-    }
-
-    /* spinner */
-    .spin{width:16px;height:16px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:rotate .7s linear infinite;display:inline-block}
-    @keyframes rotate{to{transform:rotate(360deg)}}
-    .hidden{display:none!important}
-
-    /* toast */
-    #toast{position:fixed;bottom:1.5rem;right:1.5rem;background:#181c26;border:1px solid var(--border);padding:.7rem 1.1rem;border-radius:10px;font-size:.83rem;z-index:9999;transform:translateY(12px);opacity:0;transition:all .3s;pointer-events:none;max-width:300px;box-shadow:0 10px 30px rgba(0,0,0,0.5)}
-    #toast.show{transform:translateY(0);opacity:1}
-    #toast.ok{border-color:rgba(249,115,22,.4);color:#fb923c}
-    #toast.err{border-color:rgba(239,68,68,.4);color:var(--red)}
-
-    footer{text-align:center;padding-top:1.5rem;border-top:1px solid var(--border);font-size:.77rem;color:var(--muted)}
-    footer a{color:#fb923c;text-decoration:none}
-  </style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0d0d0e;--surface:#141416;--raised:#1b1b1e;--line:#28282c;--line2:#3a3a40;
+--text:#f2f1ee;--muted:#9b9a97;--accent:#ff3b41;--accent-d:#d7232a;--violet:#8b6cff;--lime:#c6f24e;--red:#ff6b6b;--r:14px}
+html{scroll-behavior:smooth}
+body{font-family:'Be Vietnam Pro',system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;overflow-x:hidden}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px 64px}
+button{font-family:inherit;cursor:pointer}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none}
+.brand img{width:36px;height:36px;background:#fff;border-radius:9px;padding:3px}
+.nav-links{display:flex;gap:28px;font-size:.85rem;color:var(--muted)}
+.nav-links a{text-decoration:none}.nav-links a:hover{color:var(--text)}
+.btn-ghost,.refresh-btn{background:transparent;border:1px solid var(--line2);color:var(--text);border-radius:99px;padding:7px 16px;font-size:.78rem;font-weight:600}
+.btn-ghost:hover,.refresh-btn:hover{border-color:var(--text)}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center;padding:72px 0}
+.eyebrow{font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:600}
+h1{font-size:clamp(2.2rem,5vw,3.6rem);line-height:1.12;letter-spacing:-.03em;font-weight:700;margin:14px 0 18px}
+h1 em{font-style:normal;color:var(--accent)}
+h2{font-size:clamp(1.4rem,3vw,2rem);letter-spacing:-.02em;line-height:1.25;margin:6px 0 24px}
+.lead{color:var(--muted);max-width:460px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:99px;padding:12px 22px;font-size:.86rem;font-weight:600;text-decoration:none;border:1px solid var(--line2);background:transparent;color:var(--text)}
+.btn-primary{background:var(--accent-d);border-color:var(--accent-d);color:#fff}
+.btn:hover{filter:brightness(1.15);border-color:var(--text)}
+.preview{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px}
+.wave{display:flex;align-items:center;gap:4px;height:110px;margin-bottom:18px;justify-content:center}
+.wave i{width:6px;border-radius:9px;background:var(--accent);height:calc(var(--h)*1%);animation:wave 1.6s ease-in-out infinite;animation-delay:calc(var(--h)*-23ms)}
+.wave i:nth-child(3n){background:var(--violet)}.wave i:nth-child(5n){background:var(--lime)}
+@keyframes wave{50%{transform:scaleY(.45)}}
+@media(prefers-reduced-motion:reduce){.wave i{animation:none}}
+.say{background:var(--raised);border-radius:var(--r);padding:12px 16px;font-size:.86rem;margin-top:8px}
+.say small{display:block;color:var(--muted);font-size:.68rem;text-transform:uppercase;letter-spacing:.1em}
+section{padding:56px 0;border-top:1px solid var(--line)}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.main-card,.devices-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:26px}
+.main-card{display:flex;flex-direction:column}
+.card-label{font-size:1.15rem;font-weight:700;margin-bottom:6px}
+.card-label span{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;padding:3px 10px;border-radius:99px;margin-left:8px;background:var(--lime);color:#111;vertical-align:middle}
+#card-pro .card-label span{background:var(--accent-d);color:#fff}
+.card-note{font-size:.83rem;color:var(--muted);margin-bottom:20px;flex:1}
+.card-note a{color:var(--text)}
+label{display:block;font-size:.76rem;color:var(--muted);margin-bottom:6px}
+.form-row{margin-bottom:14px}
+input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 14px;color:var(--text);font:inherit;font-size:.88rem;outline:none}
+input:focus{border-color:var(--accent)}
+input::placeholder{color:#66656a}
+.main-card .btn{width:100%}
+.msg{display:none;padding:10px 14px;border-radius:10px;font-size:.82rem;margin-top:12px;border:1px solid}
+.msg.show{display:block}.msg.ok{color:var(--lime);border-color:#3f4d1a}.msg.err{color:var(--red);border-color:#5a2426}
+.devices-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.device-count{font-weight:600;font-size:.92rem}.device-count span{color:var(--accent);margin-left:6px}
+.no-devices{text-align:center;padding:24px;color:var(--muted);font-size:.85rem}
+.no-devices span{display:none}
+.saved-device-item{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.device-icon{width:10px;height:10px;border-radius:50%;background:var(--line2);flex-shrink:0;font-size:0}
+.device-info{flex:1;min-width:0}.device-name{font-weight:600}
+.saved-device-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.saved-badge{font-size:.68rem;font-weight:600;padding:2px 9px;border-radius:99px;border:1px solid var(--line2);color:var(--muted)}
+.saved-badge.online,.saved-badge.auto-on{color:var(--lime);border-color:#3f4d1a}
+.saved-badge.pro{color:#fff;background:var(--accent-d);border-color:var(--accent-d)}
+.saved-badge.wait{color:#ffc857;border-color:#59461b}
+.saved-badge.mine{color:var(--violet);border-color:#3d3366}
+.saved-badge.loc{cursor:pointer}
+.saved-time{font-size:.68rem;color:var(--muted);margin-top:4px}
+.saved-actions{display:flex;flex-wrap:wrap;gap:6px}
+.btn-sm{display:inline-flex;align-items:center;gap:4px;padding:6px 14px;border-radius:99px;font-size:.74rem;font-weight:600;background:var(--raised);border:1px solid var(--line2);color:var(--text)}
+.btn-sm.primary{background:var(--accent-d);border-color:var(--accent-d);color:#fff}
+.btn-remove,.btn-delete{color:var(--red)}
+.tools-grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:24px}
+.group-title{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.group-title::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--c,var(--accent))}
+.tool-chip,.tool-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px 16px;font-size:.84rem;cursor:pointer;transition:border-color .15s,background .15s}
+.tool-chip{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.tool-chip::after{content:"+";color:var(--muted);font-size:1rem}
+.tool-chip:hover,.tool-card:hover{border-color:var(--c,var(--accent));background:var(--raised)}
+.chip-icon,.tool-icon{display:none}
+.tool-name{font-weight:600}.tool-desc{color:var(--muted);margin-top:4px}
+.tools-row{display:grid;gap:8px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.step{border-top:2px solid var(--c);padding-top:16px}
+.step b{display:block;margin-bottom:4px}.step p{font-size:.83rem;color:var(--muted)}
+.step small{font-size:.72rem;color:var(--c);font-weight:700}
+footer{border-top:1px solid var(--line);padding-top:28px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;font-size:.8rem;color:var(--muted)}
+#admin-modal{margin-top:16px;background:var(--surface);border:1px solid var(--line2);border-radius:var(--r);padding:20px}
+.tool-modal-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:99999;align-items:center;justify-content:center;padding:16px}
+.tool-modal-backdrop.show{display:flex}
+.tool-modal-box{position:relative;background:var(--surface);border:1px solid var(--line2);border-radius:20px;width:100%;max-width:540px;max-height:88vh;overflow-y:auto;padding:24px}
+.tool-modal-close{position:absolute;top:14px;right:16px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line2);background:transparent;color:var(--muted);font-size:1.2rem}
+.tool-modal-header{padding:0 36px 16px 0;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tool-modal-icon{display:none}
+.tool-modal-tier{font-size:.66rem;font-weight:700;padding:2px 10px;border-radius:99px;text-transform:uppercase}
+.tool-modal-tier.pro{background:var(--accent-d);color:#fff}.tool-modal-tier.free{background:var(--lime);color:#111}
+.tool-modal-id{font:.7rem monospace;color:var(--muted)}
+.tool-modal-title{font-size:1.2rem;margin-top:8px}
+.tool-modal-section{margin-bottom:16px}
+.tool-modal-label{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:8px}
+.tool-modal-desc{font-size:.86rem}
+.tool-modal-samples{display:flex;flex-direction:column;gap:8px}
+.sample-bubble{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--raised);border:1px solid transparent;border-radius:12px;padding:10px 14px;font-size:.83rem;cursor:pointer}
+.sample-bubble:hover{border-color:var(--violet)}
+.sample-copy-hint{font-size:.7rem;color:var(--violet);flex-shrink:0}
+.tool-modal-btn{background:var(--text);color:var(--bg);border:0;border-radius:99px;padding:10px 20px;font-weight:600;font-size:.83rem}
+.hidden{display:none!important}
+#toast{position:fixed;bottom:20px;right:20px;max-width:300px;background:var(--raised);border:1px solid var(--line2);border-radius:12px;padding:11px 16px;font-size:.83rem;z-index:100000;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none}
+#toast.show{opacity:1;transform:none}#toast.ok{border-color:#3f4d1a;color:var(--lime)}#toast.err{border-color:#5a2426;color:var(--red)}
+@media(max-width:820px){.hero,.plans,.steps{grid-template-columns:1fr}.hero{padding:44px 0;gap:32px}.tools-grid-3{grid-template-columns:repeat(2,1fr)}.nav-links{display:none}}
+@media(max-width:540px){.wrap{padding:0 16px 48px}.tools-grid-3,.tools-row{grid-template-columns:1fr!important}.saved-device-item{flex-direction:column;align-items:flex-start}section{padding:40px 0}}
+</style>
 </head>
 <body>
-<div class="orb o1"></div>
-<div class="orb o2"></div>
-
 <div class="wrap">
   <header>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
-      <div class="badge" style="margin-bottom:0"><span class="dot"></span> MCP AI Server</div>
-      <button id="btn-admin-toggle" onclick="toggleAdminPanel()" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.15);color:var(--text);padding:0.35rem 0.8rem;border-radius:20px;font-size:0.75rem;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:0.3rem">
-        <span>🔒</span> <span id="admin-btn-text">Quản trị viên</span>
-      </button>
-    </div>
-
+    <nav class="nav">
+      <a class="brand" href="#"><img src="/logo-dz.png" alt="DZ AI Server Logo" />DZ AI Server</a>
+      <div class="nav-links"><a href="#connect">Kết nối</a><a href="#gallery">Tính năng</a><a href="#flow">Cách dùng</a></div>
+      <button id="btn-admin-toggle" class="btn-ghost" onclick="toggleAdminPanel()"><span id="admin-btn-text">Quản trị viên</span></button>
+    </nav>
     <!-- Hộp nhập mật khẩu Admin nổi bật (Modal / Inline Dropdown) -->
-    <div id="admin-modal" style="display:none;margin-bottom:1.5rem;background:rgba(20,24,34,0.95);border:1px solid rgba(249,115,22,0.5);border-radius:14px;padding:1.2rem;box-shadow:0 10px 30px rgba(0,0,0,0.6)">
+    <div id="admin-modal" style="display:none">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem">
-        <div style="font-size:0.85rem;font-weight:700;color:#fb923c">🔐 ĐĂNG NHẬP QUẢN TRỊ VIÊN</div>
+        <div style="font-size:0.85rem;font-weight:700;color:var(--text)">ĐĂNG NHẬP QUẢN TRỊ VIÊN</div>
         <button onclick="closeAdminModal()" style="background:none;border:none;color:var(--muted);font-size:1.1rem;cursor:pointer">✕</button>
       </div>
       <div id="admin-login-view">
         <p style="font-size:0.78rem;color:var(--muted);margin-bottom:0.7rem">Nhập mật khẩu admin để duyệt quyền Pro hoặc xóa bất kỳ thiết bị nào:</p>
         <div style="display:flex;gap:0.5rem">
           <input id="admin-password-inp" type="password" placeholder="Mật khẩu..." style="flex:1" onkeydown="if(event.key==='Enter') submitAdminLogin()" />
-          <button onclick="submitAdminLogin()" style="background:#f97316;color:#fff;border:none;padding:0.7rem 1.2rem;border-radius:10px;font-weight:700;cursor:pointer">Xác nhận</button>
+          <button onclick="submitAdminLogin()" class="btn btn-primary">Xác nhận</button>
         </div>
       </div>
       <div id="admin-logged-view" style="display:none;flex-direction:column;gap:0.8rem">
         <div style="display:flex;align-items:center;justify-content:space-between">
-          <div style="font-size:0.83rem;color:#10b981;font-weight:600">✅ Đang trong phiên làm việc của Quản trị viên</div>
+          <div style="font-size:0.83rem;color:#10b981;font-weight:600">Đang trong phiên làm việc của Quản trị viên</div>
           <button onclick="logoutAdmin()" style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3);color:var(--red);padding:0.4rem 0.8rem;border-radius:8px;font-size:0.75rem;font-weight:600;cursor:pointer">Đăng xuất</button>
         </div>
         <div style="display:flex;gap:0.5rem;padding-top:0.6rem;border-top:1px solid rgba(255,255,255,0.08);flex-wrap:wrap">
-          <button class="btn-sm" style="background:#0284c7;color:#fff" onclick="reconnectAll()">⚡ Kết nối lại tất cả</button>
-          <button class="btn-sm" style="background:#10b981;color:#fff" onclick="exportBackup()">📥 Tải bản sao lưu (JSON)</button>
-          <label class="btn-sm" style="background:#8b5cf6;color:#fff;cursor:pointer;display:inline-flex;align-items:center;margin:0">
-            📤 Khôi phục sao lưu
+          <button class="btn-sm" onclick="reconnectAll()">Kết nối lại tất cả</button>
+          <button class="btn-sm" onclick="exportBackup()">Tải bản sao lưu (JSON)</button>
+          <label class="btn-sm" style="cursor:pointer;display:inline-flex;align-items:center;margin:0">
+            Khôi phục sao lưu
             <input type="file" id="file-import" accept=".json" style="display:none" onchange="importBackup(this)" />
           </label>
         </div>
       </div>
     </div>
-    <div style="display:flex;flex-direction:column;align-items:center;margin-top:0.5rem">
-      <img src="/logo-dz.png" alt="DZ AI Server Logo" style="height:76px;background:#fff;padding:6px;object-fit:contain;border-radius:14px;box-shadow:0 8px 24px rgba(249,115,22,0.25);margin-bottom:0.8rem;border:1px solid rgba(255,255,255,0.12)" />
-      <h1 style="margin-bottom:0.5rem">DZ AI SERVER</h1>
-      <p style="font-size:1.05rem;font-weight:600;color:#e2e8f0;margin-bottom:0.3rem">
-        Hệ Sinh Thái AI Đa Năng Cho Xiaozhi ESP32
-      </p>
-      <p style="font-size:0.85rem;color:var(--muted);max-width:520px;line-height:1.6">
-        Âm nhạc Zing MP3 & YouTube không giới hạn · 10 Gia sư ngoại ngữ bản xứ · Thần số học & Chiêm tinh học đỉnh cao
-      </p>
-      <div style="margin-top:0.8rem">
-        <a href="https://zalo.me/0398561687" target="_blank" style="display:inline-flex;align-items:center;gap:0.5rem;background:linear-gradient(135deg, rgba(2,132,199,0.25), rgba(56,189,248,0.15));border:1.5px solid #0284c7;color:#38bdf8;padding:0.5rem 1.2rem;border-radius:24px;font-size:0.85rem;font-weight:700;text-decoration:none;box-shadow:0 4px 15px rgba(2,132,199,0.25);transition:all 0.2s">
-          <span style="font-size:1.1rem">💬</span> Nhắn Zalo 0398561687 Để Kích Hoạt PRO Miễn Phí
-        </a>
+    <div class="hero">
+      <div>
+        <div class="eyebrow">MCP server cho Xiaozhi ESP32</div>
+        <h1>Loa của bạn,<br>thêm <em>50 kỹ năng.</em></h1>
+        <p class="lead">Nghe nhạc, học ngoại ngữ, hỏi thời tiết, giá vàng và nhiều việc khác, chỉ bằng giọng nói.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#connect">Kết nối loa</a>
+          <a class="btn" href="#gallery">Xem tính năng</a>
+        </div>
+      </div>
+      <div class="preview" aria-label="Ví dụ câu lệnh">
+        <div class="wave"><i style="--h:22"></i><i style="--h:38"></i><i style="--h:61"></i><i style="--h:45"></i><i style="--h:80"></i><i style="--h:55"></i><i style="--h:95"></i><i style="--h:70"></i><i style="--h:42"></i><i style="--h:88"></i><i style="--h:60"></i><i style="--h:34"></i><i style="--h:72"></i><i style="--h:50"></i><i style="--h:90"></i><i style="--h:64"></i><i style="--h:30"></i><i style="--h:52"></i><i style="--h:40"></i><i style="--h:24"></i></div>
+        <div class="say"><small>Bạn nói</small>“Xiaozhi ơi, hôm nay thời tiết thế nào?”</div>
+        <div class="say"><small>Bạn nói</small>“Giá vàng SJC hôm nay bao nhiêu?”</div>
+        <div class="say"><small>Bạn nói</small>“Kể cho bé nghe một câu chuyện.”</div>
       </div>
     </div>
   </header>
 
-  <!-- Form 1: Gói Miễn Phí (Tiêu chuẩn) ở trên -->
-  <div class="main-card" id="card-free" style="border-color:rgba(16,185,129,0.3);margin-bottom:1.5rem">
-    <div class="card-label" style="color:#10b981">🟢 1. GÓI TIÊU CHUẨN (MIỄN PHÍ - DUYỆT TỰ ĐỘNG TỨC THÌ)</div>
-    <div style="font-size:0.8rem;color:var(--muted);margin-bottom:1rem">
-      Bao gồm <strong>10 tính năng cơ bản & giải trí</strong>: 🥇 Giá vàng, 🌤️ Thời tiết, 😂 Chuyện cười tiếu lâm, 🧩 Đố vui, 📖 Kể chuyện ru ngủ, ☀️ Động lực, 🔢 Thần số học, 🔮 Bói bài Tarot, ♈ Tử vi 12 Cung, ☯️ Kinh Dịch.
-    </div>
-    <div class="form-row">
-      <label for="inp-name-free">Tên Thiết Bị</label>
-      <input id="inp-name-free" type="text" placeholder="Ví dụ: PhongKhach_Free, RobotNam..." autocomplete="off" />
-    </div>
-    <div class="form-row">
-      <label for="inp-wss-free">WebSocket URL (MCP Link Miễn Phí)</label>
-      <input id="inp-wss-free" type="text" placeholder="wss://api.xiaozhi.me/mcp/?token=..." autocomplete="off" />
-    </div>
-    <button class="btn-connect" style="background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 4px 20px rgba(16,185,129,0.35)" onclick="doConnect('free')">
-      <span>🔌 KẾT NỐI GÓI TIÊU CHUẨN (MIỄN PHÍ)</span>
-    </button>
-    <div class="msg" id="conn-msg-free"></div>
-  </div>
-
-  <!-- Form 2: Gói PRO (Lướt xuống là gói PRO) -->
-  <div class="main-card" id="card-pro" style="border-color:rgba(249,115,22,0.4);margin-bottom:1.5rem">
-    <div class="card-label" style="color:#fb923c">👑 2. GÓI NÂNG CAO (PRO - CẦN ADMIN DUYỆT)</div>
-    
-    <!-- Hộp liên hệ Zalo kích hoạt to nổi bật -->
-    <div style="background:linear-gradient(135deg, rgba(2,132,199,0.18), rgba(249,115,22,0.18));border:2px solid #38bdf8;border-radius:16px;padding:1.4rem 1.2rem;margin-bottom:1.4rem;box-shadow:0 10px 35px rgba(2,132,199,0.3);text-align:center">
-      <div style="display:inline-flex;align-items:center;gap:0.4rem;background:rgba(56,189,248,0.22);color:#38bdf8;border:1px solid rgba(56,189,248,0.45);padding:0.3rem 0.9rem;border-radius:20px;font-size:0.75rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:0.7rem">
-        🔥 TRẢI NGHIỆM PRO MIỄN PHÍ 100%
+  <section id="connect">
+    <div class="eyebrow">Kết nối</div>
+    <h2>Chọn gói cho thiết bị</h2>
+    <div class="plans">
+      <div class="main-card" id="card-free">
+        <div class="card-label">Tiêu chuẩn<span>Miễn phí</span></div>
+        <div class="card-note">10 tính năng cơ bản và giải trí, được duyệt tự động.</div>
+        <div class="form-row"><label for="inp-name-free">Tên thiết bị</label><input id="inp-name-free" type="text" placeholder="Ví dụ: PhongKhach" autocomplete="off" /></div>
+        <div class="form-row"><label for="inp-wss-free">WebSocket URL (MCP link)</label><input id="inp-wss-free" type="text" placeholder="wss://api.xiaozhi.me/mcp/?token=..." autocomplete="off" /></div>
+        <button class="btn " onclick="doConnect('free')">Kết nối gói tiêu chuẩn</button>
+        <div class="msg" id="conn-msg-free"></div>
       </div>
-      <div style="font-size:1.15rem;font-weight:800;color:#fff;margin-bottom:0.5rem;line-height:1.4">
-        Nhắn Zalo Để Được Duyệt & Kích Hoạt PRO!
-      </div>
-      <p style="font-size:0.85rem;color:#cbd5e1;max-width:540px;margin:0 auto 1.1rem;line-height:1.6">
-        Sau khi nhập tên thiết bị bên dưới, bấm nút Zalo bên dưới để nhắn cho Admin. Admin sẽ kiểm tra và kích hoạt full 50 tính năng PRO cho bạn 24/7!
-      </p>
-      <a href="https://zalo.me/0398561687" target="_blank" style="display:inline-flex;align-items:center;justify-content:center;gap:0.7rem;background:linear-gradient(135deg, #0284c7, #0066cc);color:#fff;font-size:1.05rem;font-weight:800;text-decoration:none;padding:0.95rem 1.8rem;border-radius:14px;box-shadow:0 8px 30px rgba(0,102,204,0.55);border:1px solid rgba(255,255,255,0.35);transition:all 0.25s">
-        <span style="font-size:1.4rem">💬</span> NHẮN ZALO 0398561687 ĐỂ KÍCH HOẠT (BẤM VÀO ĐÂY)
-      </a>
-    </div>
-
-    <div style="font-size:0.8rem;color:var(--muted);margin-bottom:1rem">
-      🔥 <strong>ĐÃ BAO GỒM TOÀN BỘ 10 TÍNH NĂNG GÓI TIÊU CHUẨN</strong> + Mở khóa toàn bộ tính năng đặc biệt: ⛽ <strong>Giá xăng dầu Petrolimex</strong>, 💵 <strong>Tỷ giá ngoại tệ Vietcombank</strong>, 🎰 <strong>Xổ số</strong>, 📰 <strong>Tin tức VnExpress</strong>, 🎵 <strong>Zing MP3</strong> + 📺 <strong>YouTube</strong>, 📻 <strong>Đài FM/VOV</strong>, 🌍 <strong>10 Gia sư ngoại ngữ</strong>, 💻 <strong>AI Coding</strong>, ⚖️ <strong>Tư vấn Pháp luật</strong>...
-    </div>
-    <div class="form-row">
-      <label for="inp-name-pro">Tên Thiết Bị</label>
-      <input id="inp-name-pro" type="text" placeholder="Ví dụ: PhongNgu_Pro, NamVIP..." autocomplete="off" />
-    </div>
-    <div class="form-row">
-      <label for="inp-wss-pro">WebSocket URL (MCP Link Gói PRO)</label>
-      <input id="inp-wss-pro" type="text" placeholder="wss://api.xiaozhi.me/mcp/?token=..." autocomplete="off" />
-    </div>
-    <button class="btn-connect" style="background:linear-gradient(135deg,#f97316,#ea580c);box-shadow:0 4px 20px rgba(249,115,22,0.4)" onclick="doConnect('pro')">
-      <span>👑 GỬI YÊU CẦU ĐĂNG KÝ GÓI PRO</span>
-    </button>
-    <div class="msg" id="conn-msg-pro"></div>
-  </div>
-
-  <!-- Xuống nữa là: Danh sách các thiết bị đã kết nối -->
-  <div class="devices-card" style="margin-bottom:1.5rem">
-    <div class="devices-header">
-      <div class="device-count">📡 DANH SÁCH THIẾT BỊ ĐÃ KẾT NỐI <span id="saved-count">0</span></div>
-      <div style="display:flex;gap:.4rem">
-        <button class="refresh-btn" onclick="loadSavedDevices()">↻ Làm mới</button>
+      <div class="main-card" id="card-pro">
+        <div class="card-label">PRO<span>Cần duyệt</span></div>
+        <div class="card-note">Toàn bộ 50 tính năng. Gửi đăng ký rồi <a href="https://zalo.me/0398561687" target="_blank" rel="noopener">nhắn Zalo 0398561687</a> để được kích hoạt miễn phí.</div>
+        <div class="form-row"><label for="inp-name-pro">Tên thiết bị</label><input id="inp-name-pro" type="text" placeholder="Ví dụ: PhongNgu" autocomplete="off" /></div>
+        <div class="form-row"><label for="inp-wss-pro">WebSocket URL (MCP link)</label><input id="inp-wss-pro" type="text" placeholder="wss://api.xiaozhi.me/mcp/?token=..." autocomplete="off" /></div>
+        <button class="btn btn-primary" onclick="doConnect('pro')">Gửi đăng ký PRO</button>
+        <div class="msg" id="conn-msg-pro"></div>
       </div>
     </div>
-    <div id="saved-devices-list">
-      <div class="no-devices"><span>📡</span>Chưa có thiết bị nào trong danh sách</div>
+    <div class="devices-card" style="margin-top:16px">
+      <div class="devices-header">
+        <div class="device-count">Thiết bị đã kết nối <span id="saved-count">0</span></div>
+        <button class="refresh-btn" onclick="loadSavedDevices()">Làm mới</button>
+      </div>
+      <div id="saved-devices-list"><div class="no-devices">Chưa có thiết bị nào trong danh sách</div></div>
     </div>
-  </div>
+  </section>
 
-  <!-- Hướng dẫn tương tác tính năng -->
-  <div style="background:linear-gradient(135deg, rgba(249,115,22,0.1), rgba(2,132,199,0.1));border:1px dashed rgba(249,115,22,0.4);border-radius:12px;padding:0.75rem 1rem;margin-bottom:1.3rem;display:flex;align-items:center;gap:0.6rem;font-size:0.83rem;color:#fed7aa">
-    <span style="font-size:1.25rem">💡</span>
-    <span><strong>Mẹo khám phá:</strong> Bấm vào bất kỳ ô tính năng nào bên dưới để xem <strong>mô tả chi tiết</strong> và <strong>câu lệnh giọng nói mẫu</strong> cho loa Xiaozhi!</span>
-  </div>
-
-  <!-- 1. Danh sách tính năng Miễn Phí (Ai cũng dùng được) -->
-  <div class="devices-card" style="border-left:4px solid #10b981;margin-bottom:1.2rem">
-    <div class="devices-header">
-      <div class="device-count" style="color:#10b981">🟢 GÓI TIÊU CHUẨN (MIỄN PHÍ) <span>10 TÍNH NĂNG CƠ BẢN & GIẢI TRÍ</span></div>
-      <span style="font-size:0.75rem;color:var(--muted)">Ai cũng dùng được ngay tức thì</span>
-    </div>
+  <section id="gallery">
+    <div class="eyebrow">Thư viện tính năng</div>
+    <h2>Bấm vào ô để xem mô tả và câu lệnh mẫu</h2>
+    <div style="--c:var(--lime)"><div class="group-title">Gói tiêu chuẩn · miễn phí</div>
     <div class="tools-grid-3">
       <div class="tool-chip"><span class="chip-icon">🥇</span><span class="chip-text">Giá vàng SJC / DOJI / PNJ</span></div>
       <div class="tool-chip"><span class="chip-icon">🌤️</span><span class="chip-text">Dự báo thời tiết thông minh</span></div>
@@ -317,17 +220,8 @@
       <div class="tool-chip"><span class="chip-icon">♈</span><span class="chip-text">Tử vi 12 Cung Hoàng Đạo</span></div>
       <div class="tool-chip"><span class="chip-icon">☯️</span><span class="chip-text">Gieo quẻ Kinh Dịch</span></div>
     </div>
-  </div>
-
-  <!-- 2. Danh sách tính năng PRO (Cần duyệt) -->
-  <div class="devices-card" style="border-left:4px solid #f97316;margin-bottom:1.2rem">
-    <div class="devices-header">
-      <div class="device-count" style="color:#f97316">👑 GÓI PRO (NÂNG CAO) <span>50 TÍNH NĂNG TOÀN DIỆN</span></div>
-      <span style="font-size:0.75rem;color:#f97316">Bao gồm trọn vẹn 10 tính năng Gói Tiêu Chuẩn</span>
     </div>
-
-    <!-- Nhóm Tiện ích Thị trường & Tài chính đặc biệt -->
-    <div style="font-size:0.73rem;font-weight:700;color:#f59e0b;margin:0.5rem 0 0.4rem;text-transform:uppercase">💎 Tiện Ích Đời Sống & Thị Trường Đặc Quyền PRO</div>
+<div style="--c:var(--accent)"><div class="group-title">Đời sống & thị trường · PRO</div>
     <div class="tools-grid-3">
       <div class="tool-chip"><span class="chip-icon">⛽</span><span class="chip-text">Giá xăng dầu Petrolimex</span></div>
       <div class="tool-chip"><span class="chip-icon">💵</span><span class="chip-text">Tỷ giá ngoại tệ Vietcombank</span></div>
@@ -337,9 +231,8 @@
       <div class="tool-chip"><span class="chip-icon">📅</span><span class="chip-text">Lịch vạn niên & ngày hoàng đạo</span></div>
       <div class="tool-chip"><span class="chip-icon">🪙</span><span class="chip-text">Giá Bitcoin / Crypto Binance</span></div>
     </div>
-
-    <!-- Nhóm Âm nhạc & Đài FM -->
-    <div style="font-size:0.73rem;font-weight:700;color:#fb923c;margin:0.8rem 0 0.4rem;text-transform:uppercase">🎵 Âm Nhạc, Đài FM & Kho Nhạc Không Giới Hạn</div>
+    </div>
+<div style="--c:var(--violet)"><div class="group-title">Âm nhạc & đài FM · PRO</div>
     <div class="tools-grid-3">
       <div class="tool-chip"><span class="chip-icon">▶️</span><span class="chip-text">Phát nhạc Zing MP3 chất lượng</span></div>
       <div class="tool-chip"><span class="chip-icon">📺</span><span class="chip-text">Phát nhạc YouTube trực tiếp ra loa</span></div>
@@ -349,9 +242,8 @@
       <div class="tool-chip"><span class="chip-icon">📝</span><span class="chip-text">Lời bài hát đồng bộ thời gian</span></div>
       <div class="tool-chip"><span class="chip-icon">🌐</span><span class="chip-text">Tra cứu Internet & Wikipedia</span></div>
     </div>
-
-    <!-- Nhóm Gia sư 10 Ngôn Ngữ -->
-    <div style="font-size:0.73rem;font-weight:700;color:#38bdf8;margin:0.8rem 0 0.4rem;text-transform:uppercase">🌍 Gia Sư 10 Ngoại Ngữ Bản Xứ (10)</div>
+    </div>
+<div style="--c:var(--lime)"><div class="group-title">Gia sư 10 ngoại ngữ · PRO</div>
     <div class="tools-grid-3">
       <div class="tool-chip"><span class="chip-icon">🇬🇧</span><span class="chip-text">Gia sư Tiếng Anh</span></div>
       <div class="tool-chip"><span class="chip-icon">🇨🇳</span><span class="chip-text">Gia sư Tiếng Trung</span></div>
@@ -364,9 +256,8 @@
       <div class="tool-chip"><span class="chip-icon">🇹🇭</span><span class="chip-text">Gia sư Tiếng Thái</span></div>
       <div class="tool-chip"><span class="chip-icon">🇮🇹</span><span class="chip-text">Gia sư Tiếng Ý</span></div>
     </div>
-
-    <!-- Nhóm Bói Toán, Tâm Linh & Phong Thủy -->
-    <div style="font-size:0.73rem;font-weight:700;color:#f59e0b;margin:0.8rem 0 0.4rem;text-transform:uppercase">✨ Thần Số Học, Phong Thủy & Tâm Linh (6)</div>
+    </div>
+<div style="--c:#ffc857"><div class="group-title">Phong thủy & tâm linh · PRO</div>
     <div class="tools-grid-3">
       <div class="tool-chip"><span class="chip-icon">🔢</span><span class="chip-text">Thần số học Pitago</span></div>
       <div class="tool-chip"><span class="chip-icon">🔮</span><span class="chip-text">Bói bài Tarot thông điệp</span></div>
@@ -375,9 +266,8 @@
       <div class="tool-chip"><span class="chip-icon">📱</span><span class="chip-text">Bói Sim số phong thủy 4 đuôi</span></div>
       <div class="tool-chip"><span class="chip-icon">🌙</span><span class="chip-text">Giải mã điềm báo giấc mơ</span></div>
     </div>
-
-    <!-- Nhóm Trí Tuệ, Gia Đình & Đời Sống -->
-    <div style="font-size:0.73rem;font-weight:700;color:#10b981;margin:0.8rem 0 0.4rem;text-transform:uppercase">💡 Đời Sống, Gia Đình & Chữa Lành (9)</div>
+    </div>
+<div style="--c:#4fd1c5"><div class="group-title">Gia đình & đời sống · PRO</div>
     <div class="tools-grid-3">
       <div class="tool-chip"><span class="chip-icon">📖</span><span class="chip-text">Kể chuyện đêm muộn & ru ngủ</span></div>
       <div class="tool-chip"><span class="chip-icon">😂</span><span class="chip-text">Kể chuyện cười tiếu lâm</span></div>
@@ -389,9 +279,8 @@
       <div class="tool-chip"><span class="chip-icon">💰</span><span class="chip-text">Tính lãi suất & Lãi kép ngân hàng</span></div>
       <div class="tool-chip"><span class="chip-icon">🌿</span><span class="chip-text">Tâm sự & Chữa lành cảm xúc</span></div>
     </div>
-
-    <!-- Nhóm Trợ Lý Chuyên Gia & Học Tập -->
-    <div style="font-size:0.73rem;font-weight:700;color:#a855f7;margin:0.8rem 0 0.4rem;text-transform:uppercase">🎓 Trợ Lý Chuyên Gia & Học Tập Chuyên Sâu (9)</div>
+    </div>
+<div style="--c:#ff8fc7"><div class="group-title">Học tập & chuyên gia · PRO</div>
     <div class="tools-grid-3">
       <div class="tool-chip"><span class="chip-icon">👨‍⚕️</span><span class="chip-text">Tìm kiếm Chuyên gia & Cố vấn</span></div>
       <div class="tool-chip"><span class="chip-icon">🌐</span><span class="chip-text">Thông dịch viên Song ngữ AI</span></div>
@@ -403,24 +292,28 @@
       <div class="tool-chip"><span class="chip-icon">📜</span><span class="chip-text">Lịch sử Việt Nam hào hùng</span></div>
       <div class="tool-chip"><span class="chip-icon">⚖️</span><span class="chip-text">Tư vấn Pháp luật Việt Nam</span></div>
     </div>
-  </div>
+    </div>
 
-  <!-- AI Tools -->
-  <div class="devices-card">
     <div class="devices-header">
-      <div class="device-count">🧠 CÔNG CỤ MỞ RỘNG TRÍ TUỆ AI <span id="bonion-count">...</span></div>
+      <div class="device-count">Toàn bộ công cụ <span id="bonion-count">...</span></div>
       <button class="refresh-btn" onclick="toggleBonionTools()" id="bonion-toggle">▼ Xem tất cả</button>
     </div>
     <div id="bonion-tools-list" style="display:none"></div>
-  </div>
+  </section>
+
+  <section id="flow">
+    <div class="eyebrow">Cách dùng</div>
+    <h2>Ba bước là chạy</h2>
+    <div class="steps">
+      <div class="step" style="--c:var(--accent)"><small>01</small><b>Lấy MCP link</b><p>Vào trang quản lý Xiaozhi và sao chép đường link wss:// của loa.</p></div>
+      <div class="step" style="--c:var(--violet)"><small>02</small><b>Kết nối</b><p>Đặt tên thiết bị, dán link vào ô phía trên và bấm kết nối.</p></div>
+      <div class="step" style="--c:var(--lime)"><small>03</small><b>Ra lệnh</b><p>Nói với loa. Muốn mở khóa PRO thì nhắn Zalo để được duyệt.</p></div>
+    </div>
+  </section>
 
   <footer>
-    <div style="margin-bottom:0.8rem">
-      <a href="https://zalo.me/0398561687" target="_blank" style="display:inline-flex;align-items:center;gap:0.4rem;color:#38bdf8;font-weight:700;font-size:0.88rem;text-decoration:underline">
-        💬 Zalo Hỗ Trợ & Kích Hoạt: 0398561687
-      </a>
-    </div>
-    ⚡ DZ AI Server · Đẳng cấp trí tuệ nhân tạo cho Xiaozhi
+    <span>DZ AI Server · Cho Xiaozhi ESP32</span>
+    <a href="https://zalo.me/0398561687" target="_blank" rel="noopener">Zalo hỗ trợ: 0398561687</a>
   </footer>
 </div>
 
@@ -510,14 +403,14 @@
 
     if (isAdminAuthenticated) {
       if (adminBtnText) adminBtnText.textContent = 'Admin: Đã đăng nhập';
-      toggleBtn.style.color = '#10b981';
-      toggleBtn.style.borderColor = '#10b981';
+      toggleBtn.style.color = 'var(--lime)';
+      toggleBtn.style.borderColor = 'var(--lime)';
       if (loginView) loginView.style.display = 'none';
       if (loggedView) loggedView.style.display = 'flex';
     } else {
       if (adminBtnText) adminBtnText.textContent = 'Quản trị viên';
-      toggleBtn.style.color = 'var(--text)';
-      toggleBtn.style.borderColor = 'rgba(255,255,255,0.15)';
+      toggleBtn.style.color = '';
+      toggleBtn.style.borderColor = '';
       if (loginView) loginView.style.display = 'block';
       if (loggedView) loggedView.style.display = 'none';
     }
@@ -736,31 +629,31 @@
       const isMyDevice = !!mySecrets[d.deviceName] || isAdminAuthenticated;
       const savedTime = d.savedAt ? new Date(d.savedAt).toLocaleString('vi-VN') : '';
       const autoClass = d.autoConnect !== false ? 'auto-on' : 'auto-off';
-      const autoText  = d.autoConnect !== false ? '🟢 Tự kết nối' : '⏸️ Thủ công';
-      const onlineBadge = d.isConnected ? '<span class="saved-badge online">⚡ Online</span>' : '<span class="saved-badge auto-off">Chưa kết nối</span>';
+      const autoText  = d.autoConnect !== false ? 'Tự kết nối' : 'Thủ công';
+      const onlineBadge = d.isConnected ? '<span class="saved-badge online">Online</span>' : '<span class="saved-badge auto-off">Chưa kết nối</span>';
       
       const planBadge = d.isPro
-        ? '<span class="saved-badge" style="background:rgba(167,139,250,0.25);color:#c084fc;border:1px solid rgba(167,139,250,0.5)">👑 PRO</span>'
+        ? '<span class="saved-badge pro">PRO</span>'
         : (d.requestedPro && !d.isApproved
-            ? '<span class="saved-badge" style="background:rgba(245,158,11,0.2);color:#f59e0b;border:1px solid rgba(245,158,11,0.4)">⏳ Chờ duyệt PRO</span>'
-            : '<span class="saved-badge" style="background:rgba(16,185,129,0.15);color:#10b981;border:1px solid rgba(16,185,129,0.3)">🟢 Tiêu chuẩn (Free)</span>');
+            ? '<span class="saved-badge wait">Chờ duyệt PRO</span>'
+            : '<span class="saved-badge">Tiêu chuẩn (Free)</span>');
 
       // Nút duyệt PRO / Hạ Free CHỈ HIỆN KHI ĐÃ ĐĂNG NHẬP ADMIN
       let adminApproveBtn = '';
       if (isAdminAuthenticated) {
         adminApproveBtn = !d.isPro
-          ? `<button class="btn-sm" style="background:#7c3aed;color:#fff;font-weight:700" onclick="approveDevicePro(${jsArg(d.deviceName)}, true)" title="Duyệt cấp quyền PRO">👑 Duyệt PRO</button>`
-          : `<button class="btn-sm" style="background:rgba(255,255,255,0.08);color:var(--muted)" onclick="approveDevicePro(${jsArg(d.deviceName)}, false)" title="Hạ xuống gói Free">Hạ Free</button>`;
+          ? `<button class="btn-sm primary" onclick="approveDevicePro(${jsArg(d.deviceName)}, true)" title="Duyệt cấp quyền PRO">Duyệt PRO</button>`
+          : `<button class="btn-sm" onclick="approveDevicePro(${jsArg(d.deviceName)}, false)" title="Hạ xuống gói Free">Hạ Free</button>`;
       }
 
       // Nút kết nối lại nếu thiết bị chưa Online
       const reconnectBtn = !d.isConnected
-        ? `<button class="btn-sm" style="background:rgba(2,132,199,0.25);color:#38bdf8;border:1px solid rgba(2,132,199,0.5)" onclick="reconnectSaved(${jsArg(d.deviceName)})" title="Kết nối lại thiết bị này">⚡ Kết nối</button>`
+        ? `<button class="btn-sm" onclick="reconnectSaved(${jsArg(d.deviceName)})" title="Kết nối lại thiết bị này">Kết nối</button>`
         : '';
 
       // Nút xóa chỉ hiện nếu thiết bị này là của người đó (lưu trong mySecrets) hoặc người đó là Admin
       const deleteBtn = isMyDevice
-        ? `<button class="btn-sm btn-remove" onclick="removeSavedDevice(${jsArg(d.deviceName)})" title="Xóa thiết bị của bạn">🗑️ Xóa</button>`
+        ? `<button class="btn-sm btn-remove" onclick="removeSavedDevice(${jsArg(d.deviceName)})" title="Xóa thiết bị của bạn">Xóa</button>`
         : '';
 
       return `
@@ -769,13 +662,13 @@
           <div class="device-info" style="flex:1;min-width:0">
             <div style="display:flex;align-items:center;gap:0.5rem">
               <span class="device-name" style="font-weight:700">${esc(d.deviceName)}</span>
-              ${isMyDevice ? '<span style="font-size:0.65rem;background:rgba(56,189,248,0.15);color:#38bdf8;padding:1px 6px;border-radius:4px;border:1px solid rgba(56,189,248,0.3)">Của bạn</span>' : ''}
+              ${isMyDevice ? '<span class="saved-badge mine">Của bạn</span>' : ''}
             </div>
             <div class="saved-device-meta" style="margin-top:0.4rem">
               ${planBadge}
               <span class="saved-badge ${autoClass}">${autoText}</span>
               ${onlineBadge}
-              <span class="saved-badge" style="background:rgba(56,189,248,0.12);color:#38bdf8;border:1px solid rgba(56,189,248,0.3);cursor:pointer" onclick="editDeviceLocation(${jsArg(d.deviceName)}, ${jsArg(d.location || '')})" title="Bấm để xem/đổi vị trí cho loa này">📍 ${esc(d.location || 'Tự động nhận diện')} ✏️</span>
+              <span class="saved-badge loc" onclick="editDeviceLocation(${jsArg(d.deviceName)}, ${jsArg(d.location || '')})" title="Bấm để xem/đổi vị trí cho loa này">${esc(d.location || 'Tự động nhận diện')} · sửa</span>
             </div>
             <div class="saved-time">Đăng ký: ${savedTime}</div>
           </div>
